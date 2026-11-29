@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  adminProductDraftSchema,
   adminProductPatchSchema,
   adminProductSchema,
   listQuerySchema,
@@ -17,6 +18,17 @@ const minimal = {
 };
 
 describe("product creation payload", () => {
+  it("accepts incomplete draft measurements and HTTPS sources while keeping publication measurements required", () => {
+    const sourcePhotoUrls = ["https://photos.example.test/front.webp"];
+    const draft = adminProductDraftSchema.parse({
+      ...minimal, widthCm: null, heightCm: undefined, sourcePhotoUrls,
+    });
+    expect(draft).toMatchObject({ widthCm: 0, heightCm: 0, sourcePhotoUrls });
+    expect(adminProductSchema.safeParse({ ...minimal, widthCm: draft.widthCm }).success).toBe(false);
+    expect(adminProductPatchSchema.parse({ widthCm: null })).toEqual({ widthCm: 0 });
+    expect(adminProductDraftSchema.safeParse({ ...minimal, sourcePhotoUrls: ["http://photos.example.test/front.webp"] }).success).toBe(false);
+  });
+
   it("fills the optional catalogue fields with usable defaults", () => {
     const product = adminProductSchema.parse(minimal);
     expect(product).toMatchObject({

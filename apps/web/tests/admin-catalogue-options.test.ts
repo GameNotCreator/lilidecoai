@@ -11,8 +11,10 @@ import {
   createProduct,
   duplicateProduct,
   resolveAdminOrganization,
+  setProductStatus,
   updateProduct,
 } from "../lib/server/admin-products";
+import { adminProductDraftSchema } from "../lib/server/admin-product-schema";
 import { suggestGroqProductTags } from "../lib/server/groq-product-tags";
 import { collections } from "../lib/server/mongodb";
 import { getStorefrontCatalog } from "../lib/server/storefront";
@@ -44,6 +46,21 @@ afterEach(() => {
 afterAll(async () => {
   await client?.close();
   await mongo?.stop();
+});
+
+it("stores incomplete dimensions and original photos in a draft without admitting incomplete published products", async () => {
+  const organization = await resolveAdminOrganization(db);
+  const sourcePhotoUrls = ["https://photos.example.test/front.webp", "https://photos.example.test/side.webp"];
+  const draft = await createProduct(db, organization.id, adminProductDraftSchema.parse({
+    ...productInput, sku: "DRAFT-MEASUREMENTS", widthCm: null, sourcePhotoUrls,
+  }));
+  expect(draft).toMatchObject({ status: "draft", widthCm: 0, imageSourceUrl: sourcePhotoUrls[0], sourcePhotoUrls });
+  await expect(setProductStatus(db, { ...draft, assetId: "main-photo" }, "ready")).rejects.toThrow("dimensions");
+
+  await collections(db).products.updateOne({ id: draft.id }, { $set: { status: "ready", widthCm: 18 } });
+  await expect(updateProduct(db, draft, { widthCm: 0 })).rejects.toMatchObject({ status: 409 });
+  expect(await collections(db).products.findOne({ id: draft.id })).toMatchObject({ status: "ready", widthCm: 18 });
+  await collections(db).products.deleteOne({ id: draft.id });
 });
 
 it("keeps existing categories and adds one selectable category through concurrent writes", async () => {

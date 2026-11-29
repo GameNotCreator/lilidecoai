@@ -36,6 +36,7 @@ export interface AdminProduct {
   };
   planarTexture?: import("@lili/types").PlanarTexture | null;
   sourceAssetId?: string | null;
+  sourcePhotoUrls?: string[];
   stagedPhotoUrl?: string | null;
   spatialMetadata?: import("zod").infer<
     typeof import("@lili/types").spatialProductMetadataSchema

@@ -68,6 +68,10 @@ const visualizationBlockedReasonSchema = z.string().trim().max(500)
 const lightingSchema = z.string().trim().max(40);
 const variantsSchema = z.array(variantSchema).max(24);
 const dimensionSchema = z.coerce.number().positive().max(2_000);
+// Drafts use 0 for an unknown measurement. Publication still requires a
+// positive width and height because the public product schema requires both.
+const draftDimensionSchema = z.coerce.number().nonnegative().max(2_000)
+  .nullable().transform((value) => value ?? 0);
 const skuSchema = shortTextSchema
   .nullish()
   .transform((value) => value || null);
@@ -109,6 +113,13 @@ export const adminProductSchema = z.object({
   variants: variantsSchema.default([]),
 }).strict();
 
+export const adminProductDraftSchema = adminProductSchema.extend({
+  widthCm: draftDimensionSchema.default(0),
+  heightCm: draftDimensionSchema.default(0),
+  sourcePhotoUrls: z.array(z.string().trim().max(400).url().startsWith("https://"))
+    .max(24).transform((urls) => [...new Set(urls)]).optional(),
+});
+
 /**
  * Written out rather than derived with `.partial()`. A `.default()` still fires
  * when its key is absent, so a partial update would silently reset the stored
@@ -127,8 +138,8 @@ export const adminProductPatchSchema = z.object({
   collection: shortTextSchema.optional(),
   storefrontCategory: storefrontCategorySchema.nullish(),
   tags: tagsSchema.transform(normalizeTags).optional(),
-  widthCm: dimensionSchema.optional(),
-  heightCm: dimensionSchema.optional(),
+  widthCm: draftDimensionSchema.optional(),
+  heightCm: draftDimensionSchema.optional(),
   depthCm: z.coerce.number().nonnegative().max(2_000).optional(),
   weightKg: optionalNumber(5_000).optional(),
   priceCents: optionalNumber(1_000_000_000).optional(),
@@ -154,7 +165,7 @@ export const listQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(24),
 });
 
-export type AdminProductInput = z.infer<typeof adminProductSchema>;
+export type AdminProductInput = z.infer<typeof adminProductDraftSchema>;
 export type AdminProductPatch = z.infer<typeof adminProductPatchSchema>;
 export type ListQuery = z.infer<typeof listQuerySchema>;
 

@@ -27,6 +27,7 @@ import {
   type AdminProduct,
 } from "@/lib/admin-client";
 import { prepareImageForUpload } from "@/lib/client-image";
+import { safeStorefrontUrl } from "@/lib/storefront";
 import {
   defaultStorefrontCategories,
   storefrontCategories,
@@ -214,6 +215,9 @@ export function AdminProductForm({
     () => dimensionHints[form.objectType] ?? dimensionHints.other,
     [form.objectType],
   );
+  const sourcePhotos = (product?.sourcePhotoUrls ?? [])
+    .map(safeStorefrontUrl)
+    .filter((url) => url !== undefined);
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -273,10 +277,13 @@ export function AdminProductForm({
       );
       return;
     }
-    const payload = toPayload(form);
+    const published = product?.status === "ready";
+    const payload = toPayload(form, published);
     if (!payload) {
       setError(
-        "Nom, matière et dimensions (largeur, hauteur) sont obligatoires.",
+        published
+          ? "Renseignez le nom, la matière, la largeur et la hauteur."
+          : "Renseignez le nom et la matière.",
       );
       return;
     }
@@ -309,10 +316,12 @@ export function AdminProductForm({
             method: "POST",
             body: upload,
           });
-          await adminApi(`/products/${created.id}/actions`, {
-            method: "POST",
-            body: JSON.stringify({ action: "prepare" }),
-          });
+          if (payload.widthCm && payload.heightCm) {
+            await adminApi(`/products/${created.id}/actions`, {
+              method: "POST",
+              body: JSON.stringify({ action: "prepare" }),
+            });
+          }
         } catch (reason) {
           const detail =
             reason instanceof Error
@@ -670,19 +679,22 @@ export function AdminProductForm({
               <div>
                 <h2>Dimensions & matière</h2>
                 <p>{hint}</p>
+                {(!form.widthCm || !form.heightCm) && (
+                  <p>La largeur et la hauteur sont requises pour publier.</p>
+                )}
               </div>
             </div>
             <div className="bo-grid-3">
               <NumberField
                 id="widthCm"
-                label="Largeur / longueur *"
+                label="Largeur / longueur"
                 unit="cm"
                 value={form.widthCm}
                 onChange={(value) => set("widthCm", value)}
               />
               <NumberField
                 id="heightCm"
-                label="Hauteur *"
+                label="Hauteur"
                 unit="cm"
                 value={form.heightCm}
                 onChange={(value) => set("heightCm", value)}
@@ -1082,6 +1094,21 @@ export function AdminProductForm({
                 </p>
               </div>
             </div>
+
+            {sourcePhotos.length > 0 && (
+              <details className="mb-4">
+                <summary>Photos d’origine</summary>
+                <ul className="list-disc pl-5">
+                  {sourcePhotos.map((url, index) => (
+                    <li key={url}>
+                      <a className="link" href={url} target="_blank" rel="noopener noreferrer">
+                        {index === 0 ? "Photo principale" : `Photo ${index + 1}`}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
 
             {!editing && (
               <label className="bo-upload">
@@ -1536,8 +1563,8 @@ function toForm(product: AdminProduct): FormState {
     collection: product.collection ?? "",
     storefrontCategory: product.storefrontCategory ?? "",
     tags: (product.tags ?? []).join(", "),
-    widthCm: String(product.widthCm),
-    heightCm: String(product.heightCm),
+    widthCm: product.widthCm ? String(product.widthCm) : "",
+    heightCm: product.heightCm ? String(product.heightCm) : "",
     depthCm: String(product.depthCm),
     weightKg: product.weightKg === null ? "" : String(product.weightKg),
     price:
@@ -1567,10 +1594,10 @@ function toForm(product: AdminProduct): FormState {
   };
 }
 
-function toPayload(form: FormState): Record<string, unknown> | null {
+function toPayload(form: FormState, published: boolean): Record<string, unknown> | null {
   const width = numberOrNull(form.widthCm);
   const height = numberOrNull(form.heightCm);
-  if (!form.name.trim() || !form.material.trim() || !width || !height) {
+  if (!form.name.trim() || !form.material.trim() || (published && (!width || !height))) {
     return null;
   }
   return {

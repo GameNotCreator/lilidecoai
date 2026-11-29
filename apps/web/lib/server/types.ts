@@ -109,6 +109,7 @@ export interface ProductDocument {
   variants?: ProductVariantDocument[];
   archivedAt?: Date | null;
   imageSourceUrl?: string;
+  sourcePhotoUrls?: string[];
   imageCredit?: string;
   status: "draft" | "processing" | "ready" | "archived";
   assetId?: string;

@@ -215,6 +215,10 @@ export async function createProduct(
     stock: roundOrNull(input.stock),
     weightKg: input.weightKg ?? null,
     variants: input.variants.map(toVariant),
+    ...(input.sourcePhotoUrls?.length ? {
+      imageSourceUrl: input.sourcePhotoUrls[0],
+      sourcePhotoUrls: input.sourcePhotoUrls,
+    } : {}),
     status: "draft",
     archivedAt: null,
     createdAt: now,
@@ -261,6 +265,11 @@ export async function updateProduct(
   product: ProductDocument,
   patch: AdminProductPatch,
 ): Promise<ProductDocument> {
+  const clearsDimension = patch.widthCm === 0 || patch.heightCm === 0;
+  const missingDimensions = "Renseignez la largeur et la hauteur d’un produit publié.";
+  if (clearsDimension && product.status === "ready") {
+    throw new AdminProductError(missingDimensions);
+  }
   const fields = documentFields(patch, product);
   const next: ProductDocument = {
     ...product,
@@ -268,8 +277,12 @@ export async function updateProduct(
     updatedAt: new Date(),
   };
   next.spatialPreparation = spatialPreparationForCatalog(next);
-  await collections(db).products.updateOne(
-    { id: product.id, organizationId: product.organizationId },
+  const result = await collections(db).products.updateOne(
+    {
+      id: product.id,
+      organizationId: product.organizationId,
+      ...(clearsDimension ? { status: { $ne: "ready" } } : {}),
+    },
     {
       $set: {
         ...fields,
@@ -278,6 +291,9 @@ export async function updateProduct(
       },
     },
   );
+  if (clearsDimension && !result.matchedCount) {
+    throw new AdminProductError(missingDimensions, 409);
+  }
   return next;
 }
 
@@ -561,6 +577,7 @@ export function adminProductResponse(product: ProductDocument) {
     ...productResponse(product),
     visualizationBlockedReason: product.visualizationBlockedReason ?? null,
     sourceAssetId: product.assetId ?? null,
+    sourcePhotoUrls: product.sourcePhotoUrls,
     storefrontCategory: product.storefrontCategory ?? null,
     stagedPhotoUrl: assetUrl(product.stagedAssetId),
     planarTexture: currentPlanarTexture(product),

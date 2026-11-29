@@ -381,7 +381,9 @@ export function ProductBank() {
                   </small>
                 </td>
                 <td className="bo-numeric">
-                  {product.widthCm} × {product.heightCm} × {product.depthCm} cm
+                  {product.widthCm > 0 && product.heightCm > 0
+                    ? `${product.widthCm} × ${product.heightCm} × ${product.depthCm} cm`
+                    : "Dimensions à compléter"}
                 </td>
                 <td className="bo-numeric">
                   {formatPrice(product.priceCents, product.currency)}
