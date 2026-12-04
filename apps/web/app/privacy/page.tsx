@@ -3,13 +3,13 @@ import Link from "next/link";
 import { LegalContact, LegalDocument } from "@/components/legal/legal-document";
 import { serverConfig } from "@/lib/server/config";
 import { orderRequestRetentionDays } from "@/lib/server/order-requests";
+import { storeIdentity } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
-  description:
-    "Comment ByLiliDeco traite votre photo, votre panier et votre session lorsque vous utilisez la visualisation d’objets.",
+  description: `Comment ${storeIdentity.name} traite votre photo, votre panier et votre session lorsque vous utilisez la visualisation d’objets.`,
   alternates: { canonical: "/privacy" },
 };
 
@@ -22,7 +22,7 @@ export default function PrivacyPage() {
     >
       <h2>1. Qui contacter ?</h2>
       <p>
-        Ce service accompagne la boutique ByLiliDeco. Les informations
+        Ce service accompagne la boutique {storeIdentity.name}. Les informations
         disponibles sur l’éditeur sont regroupées dans les{" "}
         <Link href="/mentions-legales">mentions légales</Link>.
       </p>
@@ -99,7 +99,7 @@ export default function PrivacyPage() {
       </p>
       <p>
         Les demandes de commande sont enregistrées dans MongoDB. Resend assure
-        l’envoi d’un email récapitulatif à ByLiliDeco, qui le reçoit dans sa
+        l’envoi d’un email récapitulatif à {storeIdentity.name}, qui le reçoit dans sa
         messagerie Gmail. Ce message contient vos coordonnées et les articles
         demandés afin que la boutique puisse vous répondre.
       </p>
@@ -127,7 +127,7 @@ export default function PrivacyPage() {
         par un nettoyage automatique, dont l’exécution peut être différée.
         Cette durée ne supprime pas les emails déjà reçus dans la messagerie de
         la boutique ni les éventuelles pièces d’une commande confirmée. Pour
-        demander leur suppression, contactez ByLiliDeco.
+        demander leur suppression, contactez {storeIdentity.name}.
       </p>
       <p>
         Dans la configuration actuelle, votre photo et les images qui en sont

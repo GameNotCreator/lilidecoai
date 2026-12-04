@@ -30,15 +30,15 @@ export function importPlan(manifest) {
       reasons: [...missing.map((key) => `Mesure manquante : ${key}`), ...product.unknowns],
       payload: missing.length ? null : {
         name: product.name,
-        description: `${product.description}\n\nDisponibilité à confirmer auprès de ByLiliDeco.`,
+        description: `${product.description}\n\nDisponibilité à confirmer auprès de BY LiLi Déco.`,
         objectType: product.objectType,
         placementType: product.placementType,
         material: product.material,
         visualizationBlockedReason: product.visualizationBlockedReason?.trim() || null,
         ...dimensions,
         sku: `BLD-${product.sourceId}`,
-        brand: "ByLiliDeco",
-        collection: "La sélection ByLiliDeco",
+        brand: "BY LiLi Déco",
+        collection: "La sélection BY LiLi Déco",
         tags: product.tags,
         // The existing application contract stores all prices in hundredths.
         // Do not use ISO minor digits here: its renderer always divides by 100.

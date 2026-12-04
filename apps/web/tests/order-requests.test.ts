@@ -256,6 +256,8 @@ describe("private order requests with real local Mongo and mocked Resend", () =>
     const request = { ...input(), fullName: '<img src="x">', email: "" };
     await createOrderRequest(db, request, "203.0.113.7");
     const payload = JSON.parse(mail.mock.calls[0]![1].body);
+    expect(payload.from).toBe("BY LiLi Déco <shop@example.test>");
+    expect(payload.subject).toContain("BY LiLi Déco");
     expect(payload.html).not.toContain('<img src="x">');
     expect(payload.html).toContain("&lt;img");
     expect(payload).not.toHaveProperty("reply_to");

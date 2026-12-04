@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalContact, LegalDocument } from "@/components/legal/legal-document";
+import { storeIdentity } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Conditions d’utilisation",
-  description:
-    "Les conditions d’accès au catalogue ByLiliDeco, au panier de sélection et aux visualisations dans votre intérieur.",
+  description: `Les conditions d’accès au catalogue ${storeIdentity.name}, au panier de sélection et aux visualisations dans votre intérieur.`,
   alternates: { canonical: "/terms" },
 };
 
@@ -18,7 +18,7 @@ export default function TermsPage() {
     >
       <h2>1. Le catalogue et votre panier</h2>
       <p>
-        Le site présente une sélection d’objets ByLiliDeco. Vous pouvez
+        Le site présente une sélection d’objets {storeIdentity.name}. Vous pouvez
         consulter leurs informations, les ajouter à votre panier et visualiser
         les articles compatibles dans une photo de votre intérieur.
       </p>
@@ -26,7 +26,7 @@ export default function TermsPage() {
         Le panier est une liste de sélection enregistrée sur votre appareil. Il
         ne constitue ni une commande, ni une réservation de stock. Aucun
         paiement n’est encaissé sur ce site. Vous pouvez transmettre votre
-        sélection et vos coordonnées à ByLiliDeco. La boutique vous recontactera
+        sélection et vos coordonnées à {storeIdentity.name}. La boutique vous recontactera
         pour confirmer la disponibilité, le montant final, la livraison et le
         mode de paiement. L’envoi de cette demande ne réserve pas les articles
         et ne constitue pas une acceptation de commande par la boutique.

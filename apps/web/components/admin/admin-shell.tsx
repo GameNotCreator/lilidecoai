@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { adminApi } from "@/lib/admin-client";
+import { storeIdentity } from "@/lib/site";
 
 const links = [
   { href: "/admin", label: "Tableau de bord", icon: LayoutDashboard },
@@ -53,7 +54,7 @@ export function AdminShell({
           <span>LD</span>
           <div>
             <strong>Back office</strong>
-            <small>LiliDeco</small>
+            <small>{storeIdentity.name}</small>
           </div>
         </div>
         <nav>

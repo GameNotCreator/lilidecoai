@@ -195,7 +195,7 @@ export function StorefrontCheckout({
           <p className="store-kicker">VOTRE SÉLECTION, LA SUITE</p>
           <h1>Parlons de vos envies.</h1>
           <p>
-            Transmettez votre sélection à ByLiliDeco. Nous vous recontacterons
+            Transmettez votre sélection à {storeIdentity.name}. Nous vous recontacterons
             pour préparer la suite.
           </p>
         </div>
@@ -216,7 +216,7 @@ export function StorefrontCheckout({
               Référence : <strong>{receipt.reference}</strong>
             </p>
             <p className="mt-3">
-              ByLiliDeco vous recontactera pour confirmer les articles, le
+              {storeIdentity.name} vous recontactera pour confirmer les articles, le
               montant final et les modalités. Aucun paiement n’a été effectué et
               les articles ne sont pas encore réservés.
             </p>
@@ -288,7 +288,7 @@ export function StorefrontCheckout({
                     className="link mt-2 inline-block py-2"
                     href={`tel:${storeIdentity.telephone}`}
                   >
-                    Appeler ByLiliDeco au +216 22 300 600
+                    Appeler {storeIdentity.name} au +216 22 300 600
                   </a>
                 </div>
               )}

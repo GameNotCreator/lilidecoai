@@ -7,11 +7,12 @@ export function siteOrigin() {
     throw new Error("SITE_URL doit être une origine HTTP(S) publique.");
   return url.origin;
 }
+const storeName = "BY LiLi Déco";
+
 export const storeIdentity = {
-  name: "ByLiliDeco",
-  title: "ByLiliDeco — Décoration, artisanat et cadeaux en Tunisie",
-  description:
-    "Découvrez ByLiliDeco, boutique de décoration et d’artisanat en Tunisie. Parcourez la collection de céramiques, d’objets décoratifs et de coffrets cadeaux.",
+  name: storeName,
+  title: `${storeName} — Décoration, artisanat et cadeaux en Tunisie`,
+  description: `Découvrez ${storeName}, boutique de décoration et d’artisanat en Tunisie. Parcourez la collection de céramiques, d’objets décoratifs et de coffrets cadeaux.`,
   heroImage: {
     url: "/brand/coffret-cadeau-ceramique.jpg",
     width: 1254,
@@ -22,6 +23,11 @@ export const storeIdentity = {
   instagram: "https://www.instagram.com/bylilideco/",
   facebook: "https://www.facebook.com/892214837523390",
 };
+
+export function replaceLegacyStoreName(text: string) {
+  return text.replace(/\b(?:ByLiliDeco|By Lili Deco|BY LILIDECO)\b/g, storeName);
+}
+
 export function productPath(id: string) {
   return `/produits/${encodeURIComponent(id)}`;
 }

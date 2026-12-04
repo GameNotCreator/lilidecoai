@@ -82,4 +82,16 @@ describe("public product SEO", () => {
     expect(long).not.toContain("\n");
     expect(long.endsWith("…")).toBe(true);
   });
+  it("keeps subtitles without their formatting markers in search metadata", () => {
+    const formatted = {
+      ...product,
+      description: "**Finitions**\nÉmail mat.\n\n**Entretien**\nChiffon doux.",
+    };
+    expect(productSeoDescription(formatted)).toBe(
+      "Finitions Émail mat. Entretien Chiffon doux.",
+    );
+    expect(
+      productStructuredData(formatted, "https://example.com").description,
+    ).toBe("Finitions\nÉmail mat.\n\nEntretien\nChiffon doux.");
+  });
 });

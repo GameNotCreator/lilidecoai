@@ -24,6 +24,7 @@ import {
 } from "@/lib/storefront";
 import { ProductGallery } from "@/components/storefront/storefront-catalog";
 import { ProductActions } from "@/components/storefront/product-actions";
+import { ProductDescription } from "@/components/product-description";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
@@ -92,10 +93,15 @@ export default async function ProductPage({ params }: Props) {
         <div className="store-product-page-grid">
           <ProductGallery product={product} eager />
           <div className="store-product-page-copy">
-            <p className="store-kicker">{product.brand || "BY LILIDECO"}</p>
+            <p className="store-kicker">{product.brand || storeIdentity.name}</p>
             <h1>{product.name}</h1>
             <p className="store-product-page-price">{productPrice(product)}</p>
-            {product.description && <p>{product.description}</p>}
+            {product.description && (
+              <ProductDescription
+                description={product.description}
+                className="store-product-description"
+              />
+            )}
             <dl className="store-specs">
               <div>
                 <dt>Dimensions</dt>

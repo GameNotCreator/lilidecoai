@@ -10,6 +10,7 @@ import {
   type OrderRequestStatus,
 } from "../checkout";
 import type { StorefrontProduct } from "../storefront";
+import { storeIdentity } from "../site";
 import { serverConfig } from "./config";
 import { getStorefrontCatalog, storefrontOrganization } from "./storefront";
 import { enforceRateLimit } from "./rate-limit";
@@ -72,8 +73,7 @@ export function checkoutAvailability(): CheckoutAvailability {
     ? { available: true }
     : {
         available: false,
-        reason:
-          "La demande en ligne sera bientôt disponible. Contactez directement ByLiliDeco pour votre sélection.",
+        reason: `La demande en ligne sera bientôt disponible. Contactez directement ${storeIdentity.name} pour votre sélection.`,
       };
 }
 

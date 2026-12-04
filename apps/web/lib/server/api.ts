@@ -12,6 +12,7 @@ import {
 import type { Db } from "mongodb";
 import sharp from "sharp";
 import { z } from "zod";
+import { storeIdentity } from "../site";
 
 import {
   ApiInputError,
@@ -211,7 +212,7 @@ export async function dispatchApi(
     if (!serverConfig.demoMode && tenant.publicSessionId && !tenant.storefront) {
       const storefront = await collections(db).organizations.findOne({ slug: serverConfig.adminOrganizationSlug });
       if (storefront?.id === tenant.organizationId)
-        throw new AuthError("Utilisez la visualisation depuis la boutique LiliDeco.", 403);
+        throw new AuthError(`Utilisez la visualisation depuis la boutique ${storeIdentity.name}.`, 403);
     }
     if (tenant.storefront) assertStorefrontRoute(request, path);
     if (serverConfig.demoMode && !tenant.storefront) await ensureDemoSeed(db);
@@ -1352,7 +1353,7 @@ async function publicVisualizer(
   productId: string,
 ): Promise<Response> {
   if (!serverConfig.demoMode && merchantSlug === serverConfig.adminOrganizationSlug)
-    return error("Ouvrez ce produit depuis la boutique LiliDeco pour le visualiser.", 403);
+    return error(`Ouvrez ce produit depuis la boutique ${storeIdentity.name} pour le visualiser.`, 403);
   const organization = await collections(db).organizations.findOne({
     slug: merchantSlug,
   });

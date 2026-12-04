@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     : {}),
   title: {
     default: storeIdentity.title,
-    template: "%s — ByLiliDeco",
+    template: `%s — ${storeIdentity.name}`,
   },
   description: storeIdentity.description,
   icons: {
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
         url: "/brand/lilideco-logo.png",
         width: 674,
         height: 674,
-        alt: "ByLiliDeco — Concept store",
+        alt: storeIdentity.name,
       },
     ],
   },

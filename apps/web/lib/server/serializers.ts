@@ -4,6 +4,7 @@ import { effectiveRenderDeadline } from "./storefront-render-deadline";
 import { canShowStorefrontAdjustmentPreview } from "../storefront-adjustment-preview";
 import { STOREFRONT_PADDED_VISUAL_REPLACEMENT_HYBRID_PROMPT_VERSION, STOREFRONT_VISUAL_REPLACEMENT_HYBRID_PROMPT_VERSION, STOREFRONT_VISUAL_HYBRID_PROMPT_VERSION, STOREFRONT_VISUAL_OPENAI_PROMPT_VERSION } from "./storefront-hybrid";
 import { MANUAL_COMPOSITION_PROMPT_VERSION } from "./manual-composition";
+import { replaceLegacyStoreName } from "../site";
 
 export const STOREFRONT_BUDGET_UNAVAILABLE_MESSAGE =
   "La visualisation est momentanément indisponible dans la boutique. Réessayez un peu plus tard.";
@@ -13,7 +14,7 @@ export function productResponse(product: ProductDocument) {
     spatialMetadata: product.spatialMetadata ?? undefined,
     id: product.id,
     name: product.name,
-    description: product.description,
+    description: replaceLegacyStoreName(product.description ?? ""),
     objectType: product.objectType ?? "other",
     sku: product.sku,
     widthCm: product.widthCm,
@@ -24,8 +25,8 @@ export function productResponse(product: ProductDocument) {
     generationInstructions: product.generationInstructions ?? "",
     lightingProfile: product.lightingProfile,
     buyUrl: product.buyUrl,
-    brand: product.brand ?? "",
-    collection: product.collection ?? "",
+    brand: replaceLegacyStoreName(product.brand ?? ""),
+    collection: replaceLegacyStoreName(product.collection ?? ""),
     tags: product.tags ?? [],
     priceCents: product.priceCents ?? null,
     currency: product.currency ?? "TND",

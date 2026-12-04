@@ -10,6 +10,51 @@ test.beforeAll(async ({ request }) => {
   expect(seeded.ok(), await seeded.text()).toBe(true);
 });
 
+test("keeps product description lines and bold subtitles from the back office", async ({ page }) => {
+  const headers = { Origin: origin };
+  const login = await page.request.post("/api/admin/session", {
+    headers,
+    data: { username: "spatial-e2e", password: "Lili-Planar-Test-Only!2026" },
+  });
+  expect(login.status()).toBe(201);
+  const endpoint = `/api/admin/products/${productId}`;
+  const { description: original } = await (await page.request.get(endpoint)).json();
+  const description = "Finitions\nCéramique émaillée.\n\nEntretien\nChiffon doux.";
+
+  try {
+    await page.goto(`/admin/produits/${productId}`);
+    const editor = page.getByLabel("Description", { exact: true });
+    const bold = page.getByRole("button", { name: "Gras", exact: true });
+    await editor.fill(description);
+    await editor.evaluate((textarea: HTMLTextAreaElement) => textarea.setSelectionRange(0, "Finitions".length));
+    await bold.click();
+    await expect(editor).toHaveValue(description.replace("Finitions", "**Finitions**"));
+    await bold.click();
+    await expect(editor).toHaveValue(description);
+    await bold.click();
+    await page.getByText("Aperçu de la description", { exact: true }).click();
+    await expect(page.locator(".bo-description-preview strong")).toHaveText("Finitions");
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
+
+    await page.goto(`/produits/${productId}`);
+    const displayed = page.locator(".store-product-description");
+    await expect(displayed.locator("strong")).toHaveText("Finitions");
+    expect(await displayed.textContent()).toBe(description);
+    await expect(displayed).toHaveCSS("white-space", "pre-wrap");
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      "Finitions Céramique émaillée. Entretien Chiffon doux.",
+    );
+  } finally {
+    const restored = await page.request.patch(endpoint, {
+      headers,
+      data: { description: original },
+    });
+    expect(restored.ok()).toBe(true);
+  }
+});
+
 test("storefront categories filter products and can be reassigned in the back office", async ({
   page,
 }) => {
@@ -524,7 +569,7 @@ test("requested administrator login opens product management", async ({
 }) => {
   await page.goto("/admin");
   await expect(
-    page.getByRole("heading", { name: "Le catalogue LiliDeco." }),
+    page.getByRole("heading", { name: "Le catalogue BY LiLi Déco." }),
   ).toBeVisible();
   await page.getByLabel("Identifiant", { exact: true }).fill("LiliDeco");
   await page.getByLabel("Mot de passe", { exact: true }).fill("LiliDeco2026");

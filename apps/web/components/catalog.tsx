@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MoreHorizontal, Plus, Search } from "lucide-react";
 import type { Product } from "@lili/types";
 import { getProducts } from "@/lib/api";
+import { ProductDescription } from "./product-description";
 
 export function Catalog() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -70,7 +71,7 @@ export function Catalog() {
                 {product.widthCm} × {product.heightCm} × {product.depthCm} cm
               </p>
               {product.description && (
-                <p className="catalog-description">{product.description}</p>
+                <ProductDescription description={product.description} className="catalog-description" />
               )}
               <div className="catalog-links">
                 <Link href={`/app/products/${product.id}`}>Modifier →</Link>

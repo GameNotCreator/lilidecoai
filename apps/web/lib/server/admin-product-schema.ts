@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { spatialProductMetadataSchema } from "@lili/types";
+import { productDescriptionLimit } from "../product-description";
 import { storefrontCategorySchema } from "../storefront-categories";
 
 export const objectTypes = [
@@ -55,7 +56,7 @@ export const variantSchema = z.object({
 });
 
 const nameSchema = z.string().trim().min(2).max(120);
-const descriptionSchema = z.string().trim().max(2_000);
+const descriptionSchema = z.string().trim().max(productDescriptionLimit);
 const objectTypeSchema = z.enum(objectTypes);
 const placementSchema = z.enum(placementTypes);
 const materialSchema = z.string().trim().min(2).max(120);

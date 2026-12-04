@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { storeIdentity } from "@/lib/site";
 import {
   createContext,
   useCallback,
@@ -194,7 +195,7 @@ function MeasurementPreferences({ analytics, pixelId }: MeasurementOptions) {
               ? "Vous pouvez autoriser la mesure de fréquentation et le suivi des publicités Meta séparément."
               : analytics
                 ? "Vous pouvez nous aider à comprendre comment la boutique est visitée."
-                : "Vous pouvez autoriser la mesure des publicités ByLiliDeco sur Facebook et Instagram."}
+                : `Vous pouvez autoriser la mesure des publicités ${storeIdentity.name} sur Facebook et Instagram.`}
           </p>
           {customize && (
             <div className="store-measurement-switches">

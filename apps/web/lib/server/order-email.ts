@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { productPrice } from "../storefront";
+import { replaceLegacyStoreName, storeIdentity } from "../site";
 import type { OrderRequestDocument } from "./order-requests";
 
 export function orderEmailConfiguration() {
@@ -16,7 +17,11 @@ export function orderEmailConfiguration() {
     !z.email().safeParse(to).success
   )
     return null;
-  return { apiKey, from, to: to! };
+  const senderNameEnd = from.lastIndexOf("<");
+  const brandedSender = senderNameEnd > 0
+    ? replaceLegacyStoreName(from.slice(0, senderNameEnd)) + from.slice(senderNameEnd)
+    : from;
+  return { apiKey, from: brandedSender, to: to! };
 }
 
 const escapeHtml = (value: string) =>
@@ -38,7 +43,7 @@ export function buildOrderNotification(order: OrderRequestDocument) {
       ? "À confirmer"
       : productPrice({ priceCents: order.subtotalCents, currency: "TND" });
   const text = [
-    `Nouvelle demande ByLiliDeco — ${order.reference}`,
+    `Nouvelle demande ${storeIdentity.name} — ${order.reference}`,
     "À confirmer avec le client. Aucun paiement ni réservation de stock.",
     "",
     `Nom : ${order.customer.fullName}`,
@@ -56,9 +61,9 @@ export function buildOrderNotification(order: OrderRequestDocument) {
       : []),
   ].join("\n");
   return {
-    subject: `ByLiliDeco — Demande ${order.reference}`,
+    subject: `${storeIdentity.name} — Demande ${order.reference}`,
     text,
-    html: `<div style="font-family:Arial,sans-serif;color:#171717;line-height:1.6;max-width:680px"><h1 style="font-size:24px">Nouvelle demande ByLiliDeco</h1><p style="white-space:pre-wrap">${escapeHtml(text)}</p></div>`,
+    html: `<div style="font-family:Arial,sans-serif;color:#171717;line-height:1.6;max-width:680px"><h1 style="font-size:24px">Nouvelle demande ${escapeHtml(storeIdentity.name)}</h1><p style="white-space:pre-wrap">${escapeHtml(text)}</p></div>`,
   };
 }
 

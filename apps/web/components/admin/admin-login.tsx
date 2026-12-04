@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { KeyRound, LoaderCircle, Lock, ShieldAlert } from "lucide-react";
 
 import { adminApi } from "@/lib/admin-client";
+import { storeIdentity } from "@/lib/site";
 
 type DetectedVariables = Record<string, boolean>;
 
@@ -49,7 +50,7 @@ export function AdminLogin({
         <span className="bo-badge">
           <Lock size={13} /> Back office
         </span>
-        <h1>Le catalogue LiliDeco.</h1>
+        <h1>Le catalogue {storeIdentity.name}.</h1>
         <p>
           Connectez-vous pour gérer les produits, leurs photos et leur publication.
         </p>

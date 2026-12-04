@@ -2,6 +2,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { categoryPath, productPath, storeIdentity } from "@/lib/site";
+import { plainProductDescription } from "@/lib/product-description";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -188,7 +189,7 @@ export function StorefrontCatalog({
           normalized(
             [
               p.name,
-              p.description,
+              plainProductDescription(p.description),
               p.material,
               p.brand,
               p.collection,
@@ -215,16 +216,17 @@ export function StorefrontCatalog({
       <StorefrontCatalogueView categoryId={activeCategory || undefined} />
       <section className="store-shell store-hero">
         <div className="store-hero-copy">
-          <p className="store-kicker">BY LILIDECO — CONCEPT STORE</p>
-          <h1>
-            L’art de choisir.
-            <br />
-            Le plaisir d’offrir.
-          </h1>
-          <p className="store-hero-aside">ou de se l’offrir</p>
+          <div className="store-hero-heading">
+            <h1>
+              L’art de choisir.
+              <br />
+              Le plaisir d’offrir.
+            </h1>
+            <p className="store-hero-aside">ou de se l’offrir</p>
+          </div>
           <p className="store-hero-description">
             Céramiques, objets de décoration et coffrets cadeaux. Découvrez la
-            sélection ByLiliDeco en Tunisie.
+            sélection {storeIdentity.name} en Tunisie.
           </p>
           <a className="store-button" href="#collection">
             Explorer la collection <ArrowDown size={17} />
@@ -262,7 +264,7 @@ export function StorefrontCatalog({
       >
         <div className="store-section-heading">
           <div>
-            <p className="store-kicker">LA SÉLECTION LILIDECO</p>
+            <p className="store-kicker">LA SÉLECTION {storeIdentity.name}</p>
             <h2 id="collection-title">La collection.</h2>
           </div>
           <p>
@@ -401,11 +403,9 @@ export function StorefrontCatalog({
             Des passions.
             <br />
             Des envies.
-            <br />
-            Une sélection.
           </h2>
           <p>
-            Art, artisanat, design, mode & co : ByLiliDeco réunit des pièces à
+            {storeIdentity.name} réunit des pièces à
             découvrir au fil des envies. Retrouvez l’univers de la boutique et
             ses dernières nouveautés sur Instagram.
           </p>

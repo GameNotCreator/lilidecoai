@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalContact, LegalDocument } from "@/components/legal/legal-document";
+import { storeIdentity } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Mentions légales",
-  description:
-    "Informations disponibles sur ByLiliDeco, l’hébergement du site et les droits attachés aux contenus de la boutique.",
+  description: `Informations disponibles sur ${storeIdentity.name}, l’hébergement du site et les droits attachés aux contenus de la boutique.`,
   alternates: { canonical: "/mentions-legales" },
   robots: { index: false, follow: true },
 };
@@ -19,7 +19,7 @@ export default function LegalNoticePage() {
     >
       <h2>La marque et le site</h2>
       <p>
-        Le site présente le concept store ByLiliDeco. Il propose un catalogue,
+        Le site présente le concept store {storeIdentity.name}. Il propose un catalogue,
         un panier de sélection, des demandes de commande à confirmer avec la
         boutique et un service de visualisation d’objets. Aucun paiement en
         ligne n’est demandé sur ce site.

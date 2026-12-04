@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { storeIdentity } from "@/lib/site";
 import styles from "./legal-document.module.css";
 
 const documents = [
@@ -27,7 +28,7 @@ export function LegalDocument({
         </Link>
         <header className={styles.header}>
           <p className={styles.eyebrow}>
-            <span translate="no">ByLiliDeco</span> · Informations pratiques
+            <span translate="no">{storeIdentity.name}</span> · Informations pratiques
           </p>
           <h1>{title}</h1>
           <p className={styles.intro}>{intro}</p>
@@ -61,7 +62,7 @@ export function LegalDocument({
 export function LegalContact() {
   return (
     <p>
-      Pour joindre ByLiliDeco, appelez le{" "}
+      Pour joindre {storeIdentity.name}, appelez le{" "}
       <a className="link" href="tel:+21622300600">
         +216 22 300 600
       </a>{" "}

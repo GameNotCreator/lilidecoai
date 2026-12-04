@@ -1,6 +1,7 @@
 import "server-only";
 import { retirePreparedProduct } from "./prepared-view-retention";
 import { currentPlanarTexture } from "../planar-texture";
+import { replaceLegacyStoreName } from "../site";
 import {
   storefrontCategories,
   storefrontCategoryId,
@@ -623,8 +624,8 @@ export function productsToCsv(products: ProductDocument[]): string {
     product.name,
     product.sku ?? "",
     product.objectType ?? "other",
-    product.brand ?? "",
-    product.collection ?? "",
+    replaceLegacyStoreName(product.brand ?? ""),
+    replaceLegacyStoreName(product.collection ?? ""),
     product.material,
     product.placementType,
     product.widthCm,
@@ -642,7 +643,7 @@ export function productsToCsv(products: ProductDocument[]): string {
       .join(" | "),
     product.status,
     product.buyUrl ?? "",
-    product.description,
+    replaceLegacyStoreName(product.description ?? ""),
     product.updatedAt.toISOString(),
   ]);
   return [header, ...rows]

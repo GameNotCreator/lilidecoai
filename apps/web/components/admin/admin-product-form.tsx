@@ -27,6 +27,7 @@ import {
   type AdminProduct,
 } from "@/lib/admin-client";
 import { prepareImageForUpload } from "@/lib/client-image";
+import { plainProductDescription } from "@/lib/product-description";
 import { safeStorefrontUrl } from "@/lib/storefront";
 import {
   defaultStorefrontCategories,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/storefront-categories";
 import { PlanarTextureEditor } from "./planar-texture-editor";
 import { PreparedViewsPanel } from "./prepared-views-panel";
+import { ProductDescriptionField } from "./product-description-field";
 
 interface VariantRow {
   key: string;
@@ -261,7 +263,7 @@ export function AdminProductForm({
     await run("tags", async () => {
       const { tags } = await adminApi<{ tags: string[] }>("/products/suggest-tags", {
         method: "POST",
-        body: JSON.stringify({ description }),
+        body: JSON.stringify({ description: plainProductDescription(description) }),
       });
       setTagSuggestions({ description, tags });
     });
@@ -621,17 +623,11 @@ export function AdminProductForm({
                 </select>
               </div>
             </div>
-            <div className="bo-field">
-              <label htmlFor="description">Description</label>
-              <textarea
-                id="description"
-                rows={4}
-                maxLength={2000}
-                value={form.description}
-                onChange={(event) => set("description", event.target.value)}
-                placeholder="Quelques phrases sur la pièce, sa fabrication, ses finitions…"
-              />
-            </div>
+            <ProductDescriptionField
+              value={form.description}
+              onChange={(value) => set("description", value)}
+              disabled={Boolean(busy)}
+            />
             <TextField
               id="tags"
               label="Tags"

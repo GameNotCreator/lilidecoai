@@ -15,7 +15,7 @@ test("missing dimensions stay pending; known source observations never become in
   assert.equal(rows.filter((row) => !row.payload).length, 5);
   assert.ok(rows.filter((row) => row.payload).every((row) => row.payload.stock === null));
   assert.equal(rows[0].payload.priceCents, 11500);
-  assert.match(rows[0].payload.description, /Disponibilité à confirmer auprès de ByLiliDeco/);
+  assert.match(rows[0].payload.description, /Disponibilité à confirmer auprès de BY LiLi Déco/);
   assert.doesNotMatch(JSON.stringify(rows[0].payload), /ileycom/i);
   assert.equal(rows[0].payload.sku, "BLD-375567");
   assert.equal(rows[0].payload.buyUrl, null);

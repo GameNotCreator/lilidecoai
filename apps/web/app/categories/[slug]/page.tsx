@@ -30,8 +30,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { category, products } = await getCategory(params);
   const title = `${category.label} en Tunisie`;
   const description = products.length
-    ? `Explorez la catégorie ${category.label} chez ByLiliDeco en Tunisie. Consultez les photos, les matières, les dimensions et les prix des pièces.`
-    : `Retrouvez prochainement les nouveautés de la catégorie ${category.label} chez ByLiliDeco en Tunisie.`;
+    ? `Explorez la catégorie ${category.label} chez ${storeIdentity.name} en Tunisie. Consultez les photos, les matières, les dimensions et les prix des pièces.`
+    : `Retrouvez prochainement les nouveautés de la catégorie ${category.label} chez ${storeIdentity.name} en Tunisie.`;
   const path = categoryPath(category.id);
   const first = products[0];
   const photo = first && productSeoImages(first, siteOrigin())[0];

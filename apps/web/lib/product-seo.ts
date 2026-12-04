@@ -1,4 +1,5 @@
-import { productPath } from "./site";
+import { plainProductDescription } from "./product-description";
+import { productPath, storeIdentity } from "./site";
 import { safeStorefrontUrl, type StorefrontProduct } from "./storefront";
 import {
   resolveStorefrontCategory,
@@ -23,8 +24,8 @@ export function productSeoDescription(product: StorefrontProduct) {
     .map((text) => text.trim())
     .filter(Boolean);
   const description = (
-    product.description.trim() ||
-    `${details.join(", ")}. Découvrez cette pièce de la collection ByLiliDeco.`
+    plainProductDescription(product.description).trim() ||
+    `${details.join(", ")}. Découvrez cette pièce de la collection ${storeIdentity.name}.`
   ).replace(/\s+/g, " ");
   const limit = 160;
   if (description.length <= limit) return description;
@@ -48,7 +49,7 @@ export function productStructuredData(
     "@type": "Product",
     "@id": `${url}#produit`,
     name: product.name,
-    description: product.description.trim() || productSeoDescription(product),
+    description: plainProductDescription(product.description).trim() || productSeoDescription(product),
     url,
     image: images.length ? images : undefined,
     sku: product.sku || undefined,

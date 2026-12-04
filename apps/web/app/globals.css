@@ -6049,6 +6049,23 @@ body:has(.bo-login) .site-header {
   font-size: 0.68rem;
 }
 
+.bo-description-preview {
+  border: 1px solid var(--bo-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.85rem;
+}
+
+.bo-description-preview summary {
+  color: var(--bo-muted);
+  cursor: pointer;
+}
+
+.bo-description-preview p {
+  margin-top: 12px;
+  line-height: 1.75;
+}
+
 .bo-unit-input {
   display: flex;
   align-items: center;

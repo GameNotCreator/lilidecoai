@@ -18,6 +18,7 @@ import {
   storefrontCategoryLabel,
 } from "../storefront-categories";
 import { orderStorefrontItems } from "../storefront-order";
+import { replaceLegacyStoreName, storeIdentity } from "../site";
 import { AuthError, type Tenant } from "./auth";
 import { ApiInputError, assetUrl, readAsset } from "./assets";
 import { serverConfig } from "./config";
@@ -102,7 +103,7 @@ export async function getStorefrontCatalog(db: Db): Promise<StorefrontCatalog> {
     organization?.storefrontCategoryOrder?.ids,
   );
   return {
-    store: { name: "LiliDeco" },
+    store: { name: storeIdentity.name },
     categories,
     products: products.map((product) =>
       storefrontProductResponse(product, categories),
@@ -139,7 +140,7 @@ export async function readStorefrontProductOrder(
     return {
       id: product.id,
       name: product.name,
-      collection: product.collection,
+      collection: product.collection && replaceLegacyStoreName(product.collection),
       categoryLabel: storefrontCategoryLabel(categoryId, categories),
       assetUrl: original,
       cutoutUrl: cutout,

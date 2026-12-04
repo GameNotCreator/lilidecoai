@@ -1,4 +1,4 @@
-/* Vercel light tokens, adapted to the supplied By LiliDeco identity. */
+/* Storefront theme for BY LiLi Déco. */
 .storefront,
 .store-header,
 .store-footer,
@@ -310,10 +310,15 @@
 .store-product-photo-button:hover img {
   transform: scale(1.015);
 }
+.store-hero-heading {
+  width: fit-content;
+  max-width: 100%;
+}
 .store-hero-aside {
   margin: 12px 0 0;
-  font-size: clamp(15px, 2vw, 19px);
+  font-size: clamp(17px, 2vw, 22px);
   font-weight: 600;
+  text-align: end;
 }
 .store-staged-preview {
   display: none;
@@ -710,6 +715,15 @@ body:has(.store-dialog[open]) {
   font-size: 24px;
   font-variant-numeric: tabular-nums;
   margin-block: 24px;
+}
+.store-product-page .store-product-description {
+  margin-bottom: 24px;
+  color: var(--store-muted);
+  line-height: 1.75;
+  text-wrap: wrap;
+}
+.store-product-description strong {
+  color: var(--store-ink);
 }
 .store-product-page-actions {
   display: grid;

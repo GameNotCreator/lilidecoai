@@ -15,16 +15,16 @@ export function StorefrontHeader() {
   return (
     <header className="store-header">
       <div className="store-announcement">
-        Art · Artisanat · Design · Mode & co
+        Art · Artisanat · Design · Décoration
       </div>
       <div className="store-shell store-header-inner">
-        <Link href="/" className="store-brand" aria-label="LiliDeco, accueil">
+        <Link href="/" className="store-brand" aria-label={`${storeIdentity.name}, accueil`}>
           <span className="store-logo-window">
             <Image
               src="/brand/lilideco-logo.png"
               width={674}
               height={674}
-              alt="ByLiliDeco — Concept store"
+              alt={storeIdentity.name}
               sizes="(max-width: 760px) 168px, 280px"
               loading="eager"
             />
@@ -67,7 +67,7 @@ export function StorefrontFooter({ measurement }: {
           <Link
             href="/"
             className="store-footer-brand"
-            aria-label="ByLiliDeco, accueil"
+            aria-label={`${storeIdentity.name}, accueil`}
           >
             <Image
               src="/brand/lilideco-monogram-transparent.png"
@@ -76,7 +76,7 @@ export function StorefrontFooter({ measurement }: {
               alt="By L"
             />
           </Link>
-          <p>ByLiliDeco · Concept store</p>
+          <p>{storeIdentity.name} · Concept store</p>
         </div>
         <nav aria-label="La boutique" className="store-footer-links">
           <a href={`tel:${storeIdentity.telephone}`}>+216 22 300 600</a>
