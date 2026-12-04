@@ -1,8 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 import sharp from "sharp";
 
 const origin = "http://127.0.0.1:3100";
 const productId = "11111111-1111-4111-8111-111111111111";
+
+function logIntoTestBackOffice(request: APIRequestContext) {
+  return request.post("/api/admin/session", {
+    headers: { Origin: origin },
+    data: { username: "LiliDeco", password: "LiliDeco2026" },
+  });
+}
 
 test.beforeAll(async ({ request }) => {
   // Explicit local fixture setup. The storefront itself must not seed or refill.
@@ -12,10 +19,7 @@ test.beforeAll(async ({ request }) => {
 
 test("keeps product description lines and bold subtitles from the back office", async ({ page }) => {
   const headers = { Origin: origin };
-  const login = await page.request.post("/api/admin/session", {
-    headers,
-    data: { username: "spatial-e2e", password: "Lili-Planar-Test-Only!2026" },
-  });
+  const login = await logIntoTestBackOffice(page.request);
   expect(login.status()).toBe(201);
   const endpoint = `/api/admin/products/${productId}`;
   const { description: original } = await (await page.request.get(endpoint)).json();
@@ -82,10 +86,7 @@ test("storefront categories filter products and can be reassigned in the back of
   await expect(titles).toHaveText(["Vase Sable"]);
 
   const headers = { Origin: origin };
-  const login = await page.request.post("/api/admin/session", {
-    headers,
-    data: { username: "LiliDeco", password: "LiliDeco2026" },
-  });
+  const login = await logIntoTestBackOffice(page.request);
   expect(login.status()).toBe(201);
   const endpoint = `/api/admin/products/${productId}`;
   const existing = await page.request.get(endpoint);
