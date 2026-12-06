@@ -91,8 +91,8 @@ export function storefrontProductResponse(
   });
 }
 
-function activeProductCategories(
-  product: ProductDocument,
+export function activeProductCategories(
+  product: Pick<ProductDocument, "name" | "objectType" | "storefrontCategory" | "storefrontCategories">,
   categories: typeof defaultStorefrontCategories,
 ) {
   return resolveStorefrontCategories({
@@ -103,7 +103,7 @@ function activeProductCategories(
 
 export function storefrontCollectionOptions(
   options: OrganizationDocument["storefrontCollections"] = [],
-  products: ProductDocument[] = [],
+  products: Pick<ProductDocument, "collection" | "storefrontCollectionId">[] = [],
 ) {
   const managed = new Map(options.map((option) => [option.id, option]));
   const legacy = new Map<string, (typeof options)[number]>();

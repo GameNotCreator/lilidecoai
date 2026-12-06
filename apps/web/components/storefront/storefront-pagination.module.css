@@ -1,0 +1,92 @@
+.pagination,
+.pages,
+.page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.pagination {
+  flex-wrap: wrap;
+  margin-top: clamp(24px, 4vw, 44px);
+}
+
+.pages {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pagination a,
+.pagination [aria-current] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--store-border);
+  border-radius: 4px;
+  color: inherit;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.pagination a:hover {
+  border-color: currentColor;
+}
+
+.pagination [aria-current] {
+  border-color: var(--store-ink);
+  background: var(--store-ink);
+  color: #fff;
+  font-weight: 700;
+}
+
+.ellipsis {
+  color: var(--store-muted);
+  font-size: 0.75rem;
+}
+
+.pending {
+  position: absolute;
+  inset: auto 8px 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+@media (max-width: 460px) {
+  .directionLabel {
+    display: none;
+  }
+
+  .compact {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .compact .pages {
+    grid-area: 1 / 1 / auto / -1;
+  }
+
+  .compact .pages,
+  .compact .page {
+    gap: 4px;
+  }
+
+  .compact .previous {
+    grid-area: 2 / 1;
+    justify-self: end;
+  }
+
+  .compact .next {
+    grid-area: 2 / 2;
+    justify-self: start;
+  }
+}

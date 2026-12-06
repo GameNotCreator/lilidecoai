@@ -1,9 +1,9 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { categoryPath, productPath, storeIdentity } from "@/lib/site";
-import { plainProductDescription } from "@/lib/product-description";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -20,21 +20,24 @@ import {
   productPrice,
   safeStorefrontUrl,
   type StorefrontProduct,
-  type StorefrontCatalog as Catalog,
 } from "@/lib/storefront";
 import {
   defaultStorefrontCategories,
-  populatedStorefrontCategories,
-  resolveStorefrontCategories,
   resolveStorefrontCategory,
   storefrontCategoryLabel,
   type StorefrontCategoryOption,
 } from "@/lib/storefront-categories";
-import { useStorefrontCatalog } from "./catalog-state";
+import {
+  storefrontListingHref,
+  type StorefrontCampaign,
+  type StorefrontListing,
+  type StorefrontListingQuery,
+} from "@/lib/storefront-listing";
 import { ProductPhotoRotation } from "./product-photo-rotation";
 import { StorefrontCatalogueView, useStorefrontMeasurement } from "./storefront-measurement";
 import { measurementProductCategory } from "@/lib/storefront-measurement";
 import { VisualizationLink } from "./visualization-link";
+import { StorefrontPagination } from "./storefront-pagination";
 export function ProductImage({
   product,
   className = "",
@@ -175,66 +178,66 @@ export function CatalogError({
 }
 
 export function StorefrontCatalog({
-  initialCatalog = null,
-  initialSearch = "",
-  initialCategory = "",
+  listing,
+  query,
+  campaign = {},
 }: {
-  initialCatalog?: Catalog | null;
-  initialSearch?: string;
-  initialCategory?: string;
+  listing: StorefrontListing | null;
+  query: StorefrontListingQuery;
+  campaign: StorefrontCampaign;
 }) {
-  const { catalog, error, retry } = useStorefrontCatalog(initialCatalog);
-  const [search, setSearch] = useState(initialSearch);
-  const [category, setCategory] = useState<string>(initialCategory);
-  const [collection, setCollection] = useState("");
-  const [sort, setSort] = useState("selection");
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [filters, setFilters] = useOptimistic(query);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const submittedSearch = useRef(query.search);
   const [heroImageSettled, setHeroImageSettled] = useState(false);
-  const products = useMemo(() => catalog?.products ?? [], [catalog]);
-  const categories = catalog?.categories ?? defaultStorefrontCategories;
-  const categoryLinks = useMemo(() => catalog ? populatedStorefrontCategories(catalog) : [], [catalog]);
-  const activeCategory = categories.some(({ id }) => id === category)
-    ? category
+  const categories = listing?.categories ?? defaultStorefrontCategories;
+  const activeCategory = categories.some(({ id }) => id === query.category)
+    ? query.category
     : "";
-  const collections = [...new Set(products.map((p) => p.collection?.trim()).filter(Boolean))]
-    .sort((a, b) => (a ?? "").localeCompare(b ?? "", "fr"));
-  const visible = useMemo(() => {
-    const normalized = (s: string) =>
-      s
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
-    const query = normalized(search.trim());
-    const matches = products.filter((p) => {
-      const productCategories = resolveStorefrontCategories(p);
-      return (
-        (!activeCategory || productCategories.includes(activeCategory)) &&
-        (!collection || p.collection?.trim() === collection) &&
-        (!query ||
-          normalized(
-            [
-              p.name,
-              plainProductDescription(p.description),
-              p.material,
-              p.brand,
-              p.collection,
-              ...productCategories.map((id) => storefrontCategoryLabel(id, categories)),
-              ...p.tags,
-            ].join(" "),
-          ).includes(query))
-      );
+  const collections = listing?.collections ?? [];
+  const missingCollection = filters.collection && !collections.includes(filters.collection);
+  const campaignInputs = Object.entries(campaign).map(([name, value]) => (
+    <input key={name} type="hidden" name={name} value={value} />
+  ));
+
+  useEffect(() => {
+    // Preserve characters typed after a submitted search while it was loading.
+    if (query.search === submittedSearch.current) return;
+    clearTimeout(searchTimer.current);
+    submittedSearch.current = query.search;
+    if (searchInput.current) searchInput.current.value = query.search;
+  }, [query.search]);
+
+  useEffect(() => {
+    function restoreSearch() {
+      clearTimeout(searchTimer.current);
+      const restored = new URLSearchParams(window.location.search).get("q") ?? "";
+      submittedSearch.current = restored;
+      if (searchInput.current) searchInput.current.value = restored;
+    }
+    window.addEventListener("popstate", restoreSearch);
+    return () => {
+      clearTimeout(searchTimer.current);
+      window.removeEventListener("popstate", restoreSearch);
+    };
+  }, []);
+
+  function updateFilters(overrides: Partial<StorefrontListingQuery> = {}) {
+    clearTimeout(searchTimer.current);
+    const search = overrides.search ?? searchInput.current?.value ?? filters.search;
+    const next = { ...filters, ...overrides, search: search.trim() ? search : "", page: 1 };
+    const href = storefrontListingHref("/", 1, next, campaign);
+    if (href === storefrontListingHref("/", filters.page, filters, campaign))
+      return;
+    submittedSearch.current = next.search;
+    startTransition(() => {
+      setFilters(next);
+      router.push(href, { scroll: false });
     });
-    if (sort === "price-up")
-      matches.sort(
-        (a, b) => (a.priceCents ?? Infinity) - (b.priceCents ?? Infinity),
-      );
-    if (sort === "price-down")
-      matches.sort(
-        (a, b) => (b.priceCents ?? -Infinity) - (a.priceCents ?? -Infinity),
-      );
-    if (sort === "name")
-      matches.sort((a, b) => a.name.localeCompare(b.name, "fr"));
-    return matches;
-  }, [products, search, activeCategory, categories, collection, sort]);
+  }
   return (
     <main className="storefront">
       <StorefrontCatalogueView categoryId={activeCategory || undefined} />
@@ -284,16 +287,20 @@ export function StorefrontCatalog({
             <p className="store-kicker">LA SÉLECTION {storeIdentity.name}</p>
             <h2 id="collection-title">La collection.</h2>
           </div>
-          <p>
-            {catalog
-              ? `${visible.length} pièce${visible.length > 1 ? "s" : ""} à découvrir`
+          <p aria-live="polite" aria-atomic="true">
+            {pending ? "Actualisation du catalogue…" : listing
+              ? `${listing.total} pièce${listing.total > 1 ? "s" : ""} à découvrir`
               : "Objets, matières et inspirations"}
           </p>
         </div>
-        {!!categoryLinks.length && (
+        {!!listing?.categoryLinks.length && (
           <nav className="store-category-links" aria-label="Parcourir les catégories">
-            {categoryLinks.map(({ id, label }) => (
-              <Link key={id} href={categoryPath(id)} prefetch={false}>
+            {listing.categoryLinks.map(({ id, label }) => (
+              <Link
+                key={id}
+                href={storefrontListingHref(categoryPath(id), 1, undefined, campaign)}
+                prefetch={false}
+              >
                 {label} <ArrowRight size={15} aria-hidden="true" />
               </Link>
             ))}
@@ -306,7 +313,12 @@ export function StorefrontCatalog({
             action="/"
             method="get"
             role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              updateFilters();
+            }}
           >
+            {campaignInputs}
             <label htmlFor="store-search">Rechercher un article</label>
             <div className="join w-full">
               <input
@@ -314,8 +326,13 @@ export function StorefrontCatalog({
                 name="q"
                 className="input join-item min-w-0 flex-1"
                 autoComplete="off"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                ref={searchInput}
+                defaultValue={query.search}
+                maxLength={200}
+                onChange={() => {
+                  clearTimeout(searchTimer.current);
+                  searchTimer.current = setTimeout(updateFilters, 250);
+                }}
                 placeholder="Vase, céramique, panier…"
                 type="search"
               />
@@ -332,8 +349,8 @@ export function StorefrontCatalog({
             <select
               form="store-catalog-search"
               name="categorie"
-              value={activeCategory}
-              onChange={(event) => setCategory(event.target.value)}
+              value={categories.some(({ id }) => id === filters.category) ? filters.category : ""}
+              onChange={(event) => updateFilters({ category: event.target.value })}
             >
               <option value="">Toutes les catégories</option>
               {categories.map(({ id, label }) => (
@@ -344,8 +361,10 @@ export function StorefrontCatalog({
           <label className="store-sort">
             <span>Trier les articles</span>
             <select
-              value={sort}
-              onChange={(event) => setSort(event.target.value)}
+              form="store-catalog-search"
+              name="tri"
+              value={filters.sort}
+              onChange={(event) => updateFilters({ sort: event.target.value as StorefrontListingQuery["sort"] })}
             >
               <option value="selection">Notre sélection</option>
               <option value="price-up">Prix croissant</option>
@@ -353,52 +372,69 @@ export function StorefrontCatalog({
               <option value="name">Nom de l’article</option>
             </select>
           </label>
-          {collections.length > 0 && (
+          {(collections.length > 0 || missingCollection) && (
             <label className="store-sort">
               <span>Collection</span>
-              <select value={collection} onChange={(event) => setCollection(event.target.value)}>
+              <select
+                form="store-catalog-search"
+                name="collection"
+                value={filters.collection}
+                onChange={(event) => updateFilters({ collection: event.target.value })}
+              >
                 <option value="">Toutes les collections</option>
+                {missingCollection && <option>{filters.collection}</option>}
                 {collections.map((name) => <option key={name}>{name}</option>)}
               </select>
             </label>
           )}
         </div>
-        {error ? (
-          <CatalogError error={error} retry={retry} />
-        ) : !catalog ? (
-          <CatalogLoading />
-        ) : !visible.length ? (
+        <div aria-busy={pending}>
+        {!listing ? (
+          <CatalogError
+            error="Le catalogue n’a pas pu être chargé."
+            retry={() => startTransition(() => router.refresh())}
+          />
+        ) : !listing.products.length ? (
           <div className="store-empty">
             <h3>
-              {products.length
+              {listing.catalogSize
                 ? "Pas encore de coup de cœur ici."
                 : "La sélection prend forme."}
             </h3>
             <p>
-              {products.length
+              {listing.catalogSize
                 ? "Essayez une autre recherche ou découvrez toute la collection."
                 : "Nos articles apparaîtront ici dès qu’ils seront disponibles."}
             </p>
-            {!!products.length && (
-              <button
-                className="store-button secondary"
-                onClick={() => {
-                  setSearch("");
-                  setCategory("");
-                  setCollection("");
-                }}
-              >
-                Voir toute la collection
-              </button>
+            {!!listing.catalogSize && (
+              <form action="/" method="get" onSubmit={(event) => {
+                  event.preventDefault();
+                  if (searchInput.current) searchInput.current.value = "";
+                  updateFilters({ search: "", category: "", collection: "" });
+              }}>
+                {campaignInputs}
+                {filters.sort !== "selection" && <input type="hidden" name="tri" value={filters.sort} />}
+                <button type="submit" className="store-button secondary">Voir toute la collection</button>
+              </form>
             )}
           </div>
         ) : (
-          <StorefrontProductGrid
-            products={visible}
-            categories={categories}
-            visualizationAvailable={catalog.visualization.available}
-          />
+          <>
+            <StorefrontProductGrid
+              products={listing.products}
+              categories={categories}
+              visualizationAvailable={listing.visualizationAvailable}
+            />
+            <StorefrontPagination
+              path="/"
+              page={listing.page}
+              pageCount={listing.pageCount}
+              filters={query}
+              campaign={campaign}
+            />
+          </>
         )}
+        </div>
       </section>
       <section
         className="store-shell store-brand-story"
@@ -436,7 +472,7 @@ export function StorefrontCatalog({
           </a>
         </div>
       </section>
-      {catalog?.visualization.available && (
+      {listing?.visualizationAvailable && (
         <section className="store-shell store-inspiration">
           <div>
             <p className="store-kicker">FAITES-LEUR UNE PLACE</p>
@@ -456,6 +492,20 @@ export function StorefrontCatalog({
         </section>
       )}
     </main>
+  );
+}
+
+function ProductLinkLabel({ children }: { children: ReactNode }) {
+  const { pending } = useLinkStatus();
+  return (
+    <>
+      <span className={pending ? "opacity-70 underline decoration-dotted underline-offset-4" : undefined}>
+        {children}
+      </span>
+      <span className="store-sr-only" aria-live="polite">
+        {pending ? "Ouverture de la fiche produit…" : ""}
+      </span>
+    </>
   );
 }
 
@@ -514,7 +564,9 @@ export function StorefrontProductGrid({
                   storefrontCategoryLabel(resolveStorefrontCategory(product), categories)}
               </p>
               <h3 className="store-product-title">
-                <Link href={productPath(product.id)} prefetch={false}>{product.name}</Link>
+                <Link href={productPath(product.id)} prefetch={false}>
+                  <ProductLinkLabel>{product.name}</ProductLinkLabel>
+                </Link>
               </h3>
               <p className="store-product-price">{productPrice(product)}</p>
               <p className="store-product-material">
@@ -685,7 +737,8 @@ function ProductDialog({
             )
           )}
           <Link className="store-text-link" href={productPath(product.id)} prefetch={false}>
-            Ouvrir la fiche produit <ArrowRight size={16} aria-hidden="true" />
+            <ProductLinkLabel>Ouvrir la fiche produit</ProductLinkLabel>
+            <ArrowRight size={16} aria-hidden="true" />
           </Link>
           {buyUrl && (
             <a

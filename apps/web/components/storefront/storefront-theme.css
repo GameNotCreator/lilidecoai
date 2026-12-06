@@ -157,14 +157,14 @@
   font-size: 14px;
   min-height: 48px;
 }
-.store-button:hover {
+.store-button:is(:hover, :active) {
   background: #333;
 }
 .store-button.secondary {
   color: #171717;
   border-color: #d4d4d4;
 }
-.store-button.secondary:hover {
+.store-button.secondary:is(:hover, :active) {
   background: #eee;
 }
 .store-section-heading h2 {
@@ -291,12 +291,6 @@
 .store-selected-unit .store-product-image img {
   mix-blend-mode: normal;
 }
-.store-product-image img {
-  transition: transform 180ms ease-out;
-}
-.store-product-photo-button:hover img {
-  transform: scale(1.015);
-}
 .store-staged-preview {
   display: none;
 }
@@ -314,7 +308,6 @@
   }
   .store-product-photo-button:is(:hover, :focus-visible) .store-staged-preview {
     opacity: 1;
-    transform: none;
   }
 }
 .store-product-category {
@@ -369,6 +362,10 @@
 .store-detail-link {
   min-height: 44px;
   font-size: 13px;
+}
+:is(.store-add, .store-visual-link, .store-detail-link):not(:disabled):is(:hover, :active) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .store-unavailable-action small {
   font-size: 11px;
@@ -660,6 +657,10 @@ body:has(.store-dialog[open]) {
 }
 .store-gallery-controls button[aria-pressed="true"] {
   text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.store-gallery-controls button:not([aria-pressed="true"], :disabled):is(:hover, :active) {
+  text-decoration: underline #999;
   text-underline-offset: 5px;
 }
 .store-photo-rotation {
@@ -976,6 +977,42 @@ body:has(.store-dialog[open]) {
   }
   .store-nav {
     gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .store-button {
+    transition: background-color 150ms ease-out, transform 120ms ease-out;
+  }
+  .store-button:not(:disabled, [aria-disabled="true"], .is-disabled):active {
+    transform: scale(0.985);
+  }
+  .store-category-links a,
+  .store-dialog-close {
+    transition: background-color 150ms ease-out;
+  }
+  .store-product-photo-button .store-product-image img {
+    transition: transform 180ms ease-out;
+  }
+  .store-product-photo-button:active .store-product-image img {
+    transform: scale(0.99);
+  }
+  .store-dialog[open],
+  .store-toast.visible {
+    animation: store-feedback-appear 150ms ease-out;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .store-product-photo-button:is(:hover, :focus-visible):not(:active) .store-product-image img {
+    transform: scale(1.015);
+  }
+  .store-staged-preview {
+    transition: opacity 180ms ease-out;
+  }
+}
+@keyframes store-feedback-appear {
+  from {
+    opacity: 0.6;
+    translate: 0 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

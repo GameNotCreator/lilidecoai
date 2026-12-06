@@ -1,10 +1,8 @@
 import "server-only";
 import { cache } from "react";
-import {
-  resolveStorefrontCategories,
-  storefrontCategories,
-} from "../storefront-categories";
+import { storefrontCategories } from "../storefront-categories";
 import { collections, database } from "./mongodb";
+import { getStorefrontListing } from "./storefront-listing";
 import {
   getStorefrontCatalog,
   storefrontCollectionOptions,
@@ -19,18 +17,17 @@ export const readStorefrontPage = cache(async () =>
   getStorefrontCatalog(await database()),
 );
 
-export const readStorefrontCategoryPage = cache(async (id: string) => {
-  const catalog = await readStorefrontPage();
-  const category = catalog.categories.find((entry) => entry.id === id);
+export const readStorefrontCategoryPage = cache(async (id: string, page: number) => {
+  const listing = await getStorefrontListing(await database(), {
+    category: id,
+    page,
+    search: "",
+    collection: "",
+    sort: "selection",
+  });
+  const category = listing.categories.find((entry) => entry.id === id);
   if (!category) return null;
-  return {
-    category,
-    categories: catalog.categories,
-    products: catalog.products.filter(
-      (product) => resolveStorefrontCategories(product).includes(id),
-    ),
-    visualizationAvailable: catalog.visualization.available,
-  };
+  return { ...listing, category };
 });
 
 export const readStorefrontProductPage = cache(async (id: string) => {
