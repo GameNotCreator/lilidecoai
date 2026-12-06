@@ -273,13 +273,6 @@ export function StorefrontCatalog({
           />
         </figure>
       </section>
-      <div className="store-values">
-        <div className="store-shell">
-          <span>Art & artisanat</span>
-          <span>Objets & décoration</span>
-          <span>Coffrets & cadeaux</span>
-        </div>
-      </div>
       <section
         className="store-shell store-collection"
         id="collection"
