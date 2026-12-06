@@ -244,7 +244,8 @@ export function StorefrontCatalog({
             L’art de choisir.
             <br />
             Le plaisir d’offrir.
-            <span className="store-hero-aside">ou de se l’offrir</span>
+            <br />
+            ou de se l’offrir
           </h1>
           <p className="store-hero-description">
             Art · Artisanat · Design · Décoration

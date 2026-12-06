@@ -297,12 +297,6 @@
 .store-product-photo-button:hover img {
   transform: scale(1.015);
 }
-.store-hero-aside {
-  display: block;
-  margin-block-start: 0.2em;
-  font-size: 0.7em;
-  font-weight: 500;
-}
 .store-staged-preview {
   display: none;
 }
