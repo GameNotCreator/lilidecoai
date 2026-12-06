@@ -10,6 +10,7 @@ import {
   Check,
   ImageIcon,
   Plus,
+  Rotate3d,
   ScanLine,
   X,
 } from "lucide-react";
@@ -24,12 +25,15 @@ import {
 import {
   defaultStorefrontCategories,
   populatedStorefrontCategories,
+  resolveStorefrontCategories,
   resolveStorefrontCategory,
   storefrontCategoryLabel,
   type StorefrontCategoryOption,
 } from "@/lib/storefront-categories";
 import { useStorefrontCatalog } from "./catalog-state";
+import { ProductPhotoRotation } from "./product-photo-rotation";
 import { StorefrontCatalogueView, useStorefrontMeasurement } from "./storefront-measurement";
+import { measurementProductCategory } from "@/lib/storefront-measurement";
 import { VisualizationLink } from "./visualization-link";
 export function ProductImage({
   product,
@@ -100,21 +104,41 @@ export function ProductGallery({
   eager?: boolean;
   showStagedFirst?: boolean;
 }) {
-  const [staged, setStaged] = useState(showStagedFirst);
-  if (!safeStorefrontUrl(product.stagedPhotoUrl))
+  const [mode, setMode] = useState<"photo" | "staged" | "rotation">(showStagedFirst ? "staged" : "photo");
+  const hasStaged = Boolean(safeStorefrontUrl(product.stagedPhotoUrl));
+  const photos = product.rotationPhotos;
+  if (!hasStaged && !photos)
     return <ProductImage product={product} eager={eager} />;
 
-  return (
-    <div className="store-product-gallery">
-      <ProductImage product={product} eager={eager} staged={staged} />
-      <div className="store-gallery-controls" role="group" aria-label="Photos de l’article">
-        <button type="button" aria-pressed={!staged} onClick={() => setStaged(false)}>
-          Photo de l’article
-        </button>
-        <button type="button" aria-pressed={staged} onClick={() => setStaged(true)}>
+  const staged = hasStaged && mode === "staged";
+  const rotating = Boolean(photos) && mode === "rotation";
+  const controls = (
+    <div className="store-gallery-controls" role="group" aria-label="Photos de l’article">
+      <button type="button" aria-pressed={!staged && !rotating} onClick={() => setMode("photo")}>
+        Photo de l’article
+      </button>
+      {hasStaged && (
+        <button type="button" aria-pressed={staged} onClick={() => setMode("staged")}>
           Mise en scène
         </button>
-      </div>
+      )}
+      {photos && (
+        <button type="button" aria-pressed={rotating} onClick={() => setMode("rotation")}>
+          <Rotate3d size={17} aria-hidden="true" />
+          Vue interactive
+        </button>
+      )}
+    </div>
+  );
+  return (
+    <div className={`store-product-gallery${photos ? " store-product-gallery-rotatable" : ""}`}>
+      {photos && controls}
+      {rotating && photos ? (
+        <ProductPhotoRotation name={product.name} photos={photos} />
+      ) : (
+        <ProductImage product={product} eager={eager} staged={staged} />
+      )}
+      {!photos && controls}
     </div>
   );
 }
@@ -181,9 +205,9 @@ export function StorefrontCatalog({
         .toLowerCase();
     const query = normalized(search.trim());
     const matches = products.filter((p) => {
-      const productCategory = resolveStorefrontCategory(p);
+      const productCategories = resolveStorefrontCategories(p);
       return (
-        (!activeCategory || productCategory === activeCategory) &&
+        (!activeCategory || productCategories.includes(activeCategory)) &&
         (!collection || p.collection?.trim() === collection) &&
         (!query ||
           normalized(
@@ -193,7 +217,7 @@ export function StorefrontCatalog({
               p.material,
               p.brand,
               p.collection,
-              storefrontCategoryLabel(productCategory, categories),
+              ...productCategories.map((id) => storefrontCategoryLabel(id, categories)),
               ...p.tags,
             ].join(" "),
           ).includes(query))
@@ -216,17 +240,16 @@ export function StorefrontCatalog({
       <StorefrontCatalogueView categoryId={activeCategory || undefined} />
       <section className="store-shell store-hero">
         <div className="store-hero-copy">
-          <div className="store-hero-heading">
-            <h1>
-              L’art de choisir.
-              <br />
-              Le plaisir d’offrir.
-            </h1>
-            <p className="store-hero-aside">ou de se l’offrir</p>
-          </div>
+          <h1>
+            L’art de choisir.
+            <br />
+            Le plaisir d’offrir.
+            <span className="store-hero-aside">ou de se l’offrir</span>
+          </h1>
           <p className="store-hero-description">
-            Céramiques, objets de décoration et coffrets cadeaux. Découvrez la
-            sélection {storeIdentity.name} en Tunisie.
+            Art · Artisanat · Design · Décoration
+            <br />
+            Découvrez la sélection {storeIdentity.name} en Tunisie.
           </p>
           <a className="store-button" href="#collection">
             Explorer la collection <ArrowDown size={17} />
@@ -463,7 +486,7 @@ export function StorefrontProductGrid({
       return;
     }
     cart.add(product.id, Math.min(99, product.stock ?? 99));
-    track({ name: "cart_item_added", productId: product.id, categoryId: resolveStorefrontCategory(product) });
+    track({ name: "cart_item_added", productId: product.id, categoryId: measurementProductCategory(product) });
     setNotice(`${product.name} a été ajouté à votre panier.`);
   }
   return (
@@ -477,7 +500,7 @@ export function StorefrontProductGrid({
               onClick={(event) => {
                 event.currentTarget.focus({ preventScroll: true });
                 setSelected(product);
-                track({ name: "product_viewed", productId: product.id, categoryId: resolveStorefrontCategory(product) });
+                track({ name: "product_viewed", productId: product.id, categoryId: measurementProductCategory(product) });
               }}
               aria-label={`Découvrir ${product.name}`}
             >

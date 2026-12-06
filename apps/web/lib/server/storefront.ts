@@ -6,6 +6,7 @@ import { manualPlacementSchema } from "@lili/types";
 import { fitManualProductBox, manualPlacementAnchor } from "@lili/geometry";
 import {
   storefrontProductSchema,
+  storefrontRotationPhotosSchema,
   productDimensionPair,
   productPlacementKind,
   computeStorefrontReferenceScale,
@@ -13,18 +14,22 @@ import {
 } from "../storefront";
 import {
   defaultStorefrontCategories,
-  resolveStorefrontCategory,
+  resolveStorefrontCategories,
   storefrontCategories,
   storefrontCategoryLabel,
 } from "../storefront-categories";
 import { orderStorefrontItems } from "../storefront-order";
-import { replaceLegacyStoreName, storeIdentity } from "../site";
+import { storeIdentity } from "../site";
 import { AuthError, type Tenant } from "./auth";
 import { ApiInputError, assetUrl, readAsset } from "./assets";
 import { serverConfig } from "./config";
 import { cutoutTrust } from "./cutout-identity";
 import { productPreparationStatus } from "./product-preparation";
 import { collections } from "./mongodb";
+import {
+  resolveStorefrontCollectionId,
+  storefrontCollectionLabel,
+} from "./storefront-collections";
 import {
   productResponse,
   STOREFRONT_BUDGET_UNAVAILABLE_MESSAGE,
@@ -46,19 +51,33 @@ export function storefrontProductFilter(organizationId: string) {
   };
 }
 
+function rotationPhotos(product: ProductDocument) {
+  const photos = storefrontRotationPhotosSchema.safeParse(Object.fromEntries(
+    (product.views ?? [])
+      .filter((view) => view.validationStatus === "valid")
+      .map((view) => [view.type, assetUrl(view.assetId)]),
+  ));
+  return photos.success ? photos.data : undefined;
+}
+
 export function storefrontProductResponse(
   product: ProductDocument,
   categories = defaultStorefrontCategories,
+  collectionOptions = storefrontCollectionOptions(),
 ) {
-  const category = resolveStorefrontCategory(product);
+  const categoryIds = activeProductCategories(product, categories);
+  const category = categoryIds[0];
   const validDimensions =
     product.widthCm > 0 &&
     product.heightCm > 0 &&
     (product.objectType !== "rug" || product.depthCm > 0);
   return storefrontProductSchema.parse({
     ...productResponse(product),
+    collection: storefrontCollectionLabel(product, collectionOptions),
     stagedPhotoUrl: assetUrl(product.stagedAssetId),
+    rotationPhotos: rotationPhotos(product),
     storefrontCategory: category,
+    storefrontCategories: categoryIds,
     storefrontCategoryLabel: storefrontCategoryLabel(category, categories),
     visualizationAvailable: Boolean(
       product.cutoutAssetId &&
@@ -70,6 +89,32 @@ export function storefrontProductResponse(
       (product.stock == null || product.stock > 0),
     ),
   });
+}
+
+function activeProductCategories(
+  product: ProductDocument,
+  categories: typeof defaultStorefrontCategories,
+) {
+  return resolveStorefrontCategories({
+    ...product,
+    storefrontCategories: product.storefrontCategories?.length ? product.storefrontCategories : undefined,
+  }).filter((id) => categories.some((category) => category.id === id));
+}
+
+export function storefrontCollectionOptions(
+  options: OrganizationDocument["storefrontCollections"] = [],
+  products: ProductDocument[] = [],
+) {
+  const managed = new Map(options.map((option) => [option.id, option]));
+  const legacy = new Map<string, (typeof options)[number]>();
+  for (const product of products) {
+    const id = resolveStorefrontCollectionId(product);
+    if (!id || managed.has(id)) continue;
+    const label = storefrontCollectionLabel(product);
+    const current = legacy.get(id);
+    if (label && (!current || label < current.label)) legacy.set(id, { id, label });
+  }
+  return new Map([...legacy, ...managed]);
 }
 
 export function storefrontVisualization() {
@@ -102,11 +147,12 @@ export async function getStorefrontCatalog(db: Db): Promise<StorefrontCatalog> {
     organization?.storefrontCategories,
     organization?.storefrontCategoryOrder?.ids,
   );
+  const collectionOptions = storefrontCollectionOptions(organization?.storefrontCollections, products);
   return {
     store: { name: storeIdentity.name },
     categories,
     products: products.map((product) =>
-      storefrontProductResponse(product, categories),
+      storefrontProductResponse(product, categories, collectionOptions),
     ),
     visualization: storefrontVisualization(),
   };
@@ -132,16 +178,17 @@ export async function readStorefrontProductOrder(
     organization.storefrontCategoryOrder?.ids,
   );
   const counts = new Map<string, number>();
+  const collectionOptions = storefrontCollectionOptions(organization.storefrontCollections);
   const products = (await listStorefrontProducts(db, organization)).map((product) => {
-    const categoryId = resolveStorefrontCategory(product);
-    counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1);
+    const categoryIds = activeProductCategories(product, categories);
+    for (const id of categoryIds) counts.set(id, (counts.get(id) ?? 0) + 1);
     const original = assetUrl(product.assetId);
     const cutout = assetUrl(product.cutoutAssetId);
     return {
       id: product.id,
       name: product.name,
-      collection: product.collection && replaceLegacyStoreName(product.collection),
-      categoryLabel: storefrontCategoryLabel(categoryId, categories),
+      collection: storefrontCollectionLabel(product, collectionOptions),
+      categoryLabel: categoryIds.map((id) => storefrontCategoryLabel(id, categories)).join(", "),
       assetUrl: original,
       cutoutUrl: cutout,
       photoUrl: original ?? cutout,

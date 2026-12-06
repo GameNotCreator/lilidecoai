@@ -36,20 +36,13 @@ export const metadata: Metadata = {
     siteName: storeIdentity.name,
     title: storeIdentity.title,
     description: storeIdentity.description,
-    images: [
-      {
-        url: "/brand/lilideco-logo.png",
-        width: 674,
-        height: 674,
-        alt: storeIdentity.name,
-      },
-    ],
+    images: [storeIdentity.logo],
   },
   twitter: {
     card: "summary",
     title: storeIdentity.name,
     description: storeIdentity.description,
-    images: ["/brand/lilideco-logo.png"],
+    images: [storeIdentity.logo.url],
   },
 };
 

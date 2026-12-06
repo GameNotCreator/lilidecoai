@@ -1,5 +1,6 @@
 import {
   productSchema,
+  productViewTypeSchema,
   storefrontScaleReferenceSchema,
   type StorefrontScaleReference,
 } from "@lili/types";
@@ -7,10 +8,15 @@ import type { SimpleDimensionPair, SimplePlacementKind } from "@lili/geometry";
 import { z } from "zod";
 import {
   defaultStorefrontCategories,
+  storefrontCategoryIdsSchema,
   storefrontCategoryLabelSchema,
   storefrontCategoryOptionSchema,
   storefrontCategorySchema,
 } from "./storefront-categories";
+
+export const storefrontRotationPhotosSchema = z
+  .record(productViewTypeSchema, z.string().startsWith("/api/assets/"))
+  .refine((photos) => new Set(Object.values(photos)).size === productViewTypeSchema.options.length);
 
 export const storefrontProductSchema = productSchema
   .pick({
@@ -38,8 +44,10 @@ export const storefrontProductSchema = productSchema
   .extend({
     visualizationAvailable: z.boolean(),
     stagedPhotoUrl: z.string().nullable().optional(),
+    rotationPhotos: storefrontRotationPhotosSchema.optional(),
     updatedAt: z.string().datetime().optional(),
     storefrontCategory: storefrontCategorySchema.optional(),
+    storefrontCategories: storefrontCategoryIdsSchema.optional(),
     storefrontCategoryLabel: storefrontCategoryLabelSchema.optional(),
   });
 export type StorefrontProduct = z.infer<typeof storefrontProductSchema>;

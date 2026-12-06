@@ -81,6 +81,7 @@ export function recordMetaPixelEvent(
   event: MeasurementEvent,
   leadId?: string,
 ) {
+  if (event.name === "visualizer_opened") return;
   const fbq = initPixel(pixelId);
   if (currentPage !== location.pathname) {
     currentPage = location.pathname;

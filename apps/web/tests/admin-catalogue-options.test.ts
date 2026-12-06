@@ -1,4 +1,4 @@
-import { MongoClient, type Db } from "mongodb";
+import { MongoClient, ServerApiVersion, type Db } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
@@ -10,14 +10,19 @@ import {
   assertStorefrontCategory,
   createProduct,
   duplicateProduct,
+  listProducts,
+  listQuerySchema,
+  productsToCsv,
   resolveAdminOrganization,
   setProductStatus,
   updateProduct,
 } from "../lib/server/admin-products";
 import { adminProductDraftSchema } from "../lib/server/admin-product-schema";
+import { adminTaxonomy, editTaxonomy, validateProductTaxonomy } from "../lib/server/admin-taxonomy";
 import { suggestGroqProductTags } from "../lib/server/groq-product-tags";
 import { collections } from "../lib/server/mongodb";
 import { getStorefrontCatalog } from "../lib/server/storefront";
+import { populatedStorefrontCategories } from "../lib/storefront-categories";
 
 let mongo: MongoMemoryServer;
 let client: MongoClient;
@@ -34,7 +39,9 @@ const productInput = {
 
 beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
-  client = await new MongoClient(mongo.getUri()).connect();
+  client = await new MongoClient(mongo.getUri(), {
+    serverApi: { version: ServerApiVersion.v1, strict: true, deprecationErrors: true },
+  }).connect();
   db = client.db("admin_catalogue_options");
 }, 60_000);
 
@@ -137,6 +144,62 @@ it("allocates distinct SKUs concurrently, avoiding existing references and prese
     source.sku,
   );
   expect((await duplicateProduct(db, source)).sku).toBe("BLD-0007");
+});
+
+it("resolves renamed legacy collections and retains selections when taxonomy is archived and restored", async () => {
+  const database = client.db("admin_taxonomy_management");
+  const organization = await resolveAdminOrganization(database);
+  const product = await createProduct(database, organization.id, adminProductSchema.parse({
+    ...productInput, collection: "Terre cuite", storefrontCategory: "vases-cache-pots",
+  }));
+  // Simulate a document saved before collections had IDs.
+  await collections(database).products.updateOne({ id: product.id }, {
+    $set: { status: "ready" }, $unset: { storefrontCollectionId: "" },
+  });
+  const legacy = (await adminTaxonomy(database, organization)).collections.find(
+    ({ label }) => label === "Terre cuite",
+  );
+  expect(legacy).toBeDefined();
+  await editTaxonomy(database, organization, "collections", { id: legacy!.id, label: "Terres du Sud" });
+  await editTaxonomy(database, organization, "categories", { id: "vases-cache-pots", label: "Vases et pots" });
+
+  const settings = await resolveAdminOrganization(database);
+  const patch = await validateProductTaxonomy(database, settings, {
+    storefrontCollectionId: legacy!.id,
+    storefrontCategories: ["vases-cache-pots", "art-de-la-table", "coffrets-cadeaux"],
+  }, product);
+  expect((await getStorefrontCatalog(database)).products[0]?.collection).toBe("Terres du Sud");
+  const found = await listProducts(
+    database, organization.id, listQuerySchema.parse({ q: "Terres du Sud" }), settings.storefrontCollections,
+  );
+  expect(found.items.map(({ id }) => id)).toEqual([product.id]);
+  expect(productsToCsv([product], settings.storefrontCollections)).toContain("Terres du Sud");
+  await updateProduct(database, product, patch);
+  expect((await adminTaxonomy(database, settings)).collections).toEqual([
+    { id: legacy!.id, label: "Terres du Sud" },
+  ]);
+  const catalog = await getStorefrontCatalog(database);
+  expect(catalog.products[0]).toMatchObject({
+    storefrontCategory: "vases-cache-pots",
+    storefrontCategoryLabel: "Vases et pots",
+    storefrontCategories: ["vases-cache-pots", "art-de-la-table", "coffrets-cadeaux"],
+    collection: "Terres du Sud",
+  });
+  expect(populatedStorefrontCategories(catalog).map(({ id }) => id)).toEqual(
+    expect.arrayContaining(["vases-cache-pots", "art-de-la-table", "coffrets-cadeaux"]),
+  );
+
+  await editTaxonomy(database, settings, "categories", { id: "vases-cache-pots", archived: true });
+  await editTaxonomy(database, settings, "collections", { id: legacy!.id, archived: true });
+  expect((await getStorefrontCatalog(database)).products[0]).toMatchObject({
+    storefrontCategory: "art-de-la-table",
+    storefrontCategories: ["art-de-la-table", "coffrets-cadeaux"],
+    collection: "",
+  });
+  const archived = await resolveAdminOrganization(database);
+  await expect(validateProductTaxonomy(database, archived, { storefrontCollectionId: legacy!.id })).rejects.toThrow("collection");
+  await editTaxonomy(database, archived, "collections", { id: legacy!.id, archived: false });
+  expect((await getStorefrontCatalog(database)).products[0]?.collection).toBe("Terres du Sud");
 });
 
 it("sends only the product description to Groq and normalizes validated tags", async () => {

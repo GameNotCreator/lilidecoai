@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { spatialProductMetadataSchema } from "@lili/types";
 import { productDescriptionLimit } from "../product-description";
-import { storefrontCategorySchema } from "../storefront-categories";
+import { storefrontCategoryIdsSchema, storefrontCategorySchema } from "../storefront-categories";
 
 export const objectTypes = [
   "vase",
@@ -97,7 +97,9 @@ export const adminProductSchema = z.object({
   sku: skuSchema,
   brand: shortTextSchema.default(""),
   collection: shortTextSchema.default(""),
+  storefrontCollectionId: storefrontCategorySchema.nullish(),
   storefrontCategory: storefrontCategorySchema.nullish(),
+  storefrontCategories: storefrontCategoryIdsSchema.optional(),
   tags: tagsSchema.default([]).transform(normalizeTags),
   widthCm: dimensionSchema,
   heightCm: dimensionSchema,
@@ -137,7 +139,9 @@ export const adminProductPatchSchema = z.object({
   sku: skuSchema.optional(),
   brand: shortTextSchema.optional(),
   collection: shortTextSchema.optional(),
+  storefrontCollectionId: storefrontCategorySchema.nullish(),
   storefrontCategory: storefrontCategorySchema.nullish(),
+  storefrontCategories: storefrontCategoryIdsSchema.optional(),
   tags: tagsSchema.transform(normalizeTags).optional(),
   widthCm: draftDimensionSchema.optional(),
   heightCm: draftDimensionSchema.optional(),

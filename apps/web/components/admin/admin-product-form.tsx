@@ -25,14 +25,14 @@ import {
   statusLabels,
   viewLabels,
   type AdminProduct,
+  type AdminTaxonomy,
 } from "@/lib/admin-client";
 import { prepareImageForUpload } from "@/lib/client-image";
 import { plainProductDescription } from "@/lib/product-description";
 import { safeStorefrontUrl } from "@/lib/storefront";
 import {
   defaultStorefrontCategories,
-  storefrontCategories,
-  type StorefrontCategoryOption,
+  type StorefrontTaxonomyOption,
 } from "@/lib/storefront-categories";
 import { PlanarTextureEditor } from "./planar-texture-editor";
 import { PreparedViewsPanel } from "./prepared-views-panel";
@@ -65,8 +65,8 @@ interface FormState {
   material: string;
   sku: string;
   brand: string;
-  collection: string;
-  storefrontCategory: string;
+  storefrontCollectionId: string;
+  storefrontCategories: string[];
   tags: string;
   widthCm: string;
   heightCm: string;
@@ -97,8 +97,8 @@ const emptyForm: FormState = {
   material: "",
   sku: "",
   brand: "",
-  collection: "",
-  storefrontCategory: "",
+  storefrontCollectionId: "",
+  storefrontCategories: [],
   tags: "",
   widthCm: "",
   heightCm: "",
@@ -154,7 +154,10 @@ export function AdminProductForm({
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [categories, setCategories] = useState(defaultStorefrontCategories);
+  const [taxonomy, setTaxonomy] = useState<AdminTaxonomy>({
+    categories: defaultStorefrontCategories,
+    collections: [],
+  });
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [newCategory, setNewCategory] = useState("");
   const [tagSuggestions, setTagSuggestions] = useState<{
@@ -165,21 +168,16 @@ export function AdminProductForm({
 
   useEffect(() => {
     const controller = new AbortController();
-    void adminApi<{ categories: StorefrontCategoryOption[] }>(
-      "/products/categories",
+    void adminApi<AdminTaxonomy>(
+      "/products/taxonomy",
       { signal: controller.signal },
     )
-      .then(({ categories: stored }) => {
-        if (!controller.signal.aborted) {
-          setCategories((current) => storefrontCategories(
-            [...current, ...stored],
-            stored.map(({ id }) => id),
-          ));
-        }
+      .then((stored) => {
+        if (!controller.signal.aborted) setTaxonomy(stored);
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setError("Les catégories enregistrées n’ont pas pu être chargées.");
+          setError("Les catégories et collections n’ont pas pu être chargées.");
         }
       });
     return () => controller.abort();
@@ -244,14 +242,14 @@ export function AdminProductForm({
   async function addCategory() {
     await run("category", async () => {
       const result = await adminApi<{
-        category: StorefrontCategoryOption;
-        categories: StorefrontCategoryOption[];
-      }>("/products/categories", {
+        option: StorefrontTaxonomyOption;
+        taxonomy: AdminTaxonomy;
+      }>("/products/taxonomy", {
         method: "POST",
-        body: JSON.stringify({ label: newCategory.trim() }),
+        body: JSON.stringify({ kind: "categories", label: newCategory.trim() }),
       });
-      setCategories(result.categories);
-      set("storefrontCategory", result.category.id);
+      setTaxonomy(result.taxonomy);
+      set("storefrontCategories", [...form.storefrontCategories, result.option.id]);
       setCreatingCategory(false);
       setNewCategory("");
       setNotice("Catégorie ajoutée.");
@@ -435,6 +433,12 @@ export function AdminProductForm({
   }
 
   const viewsByType = new Map((product?.views ?? []).map((v) => [v.type, v]));
+  const collections = taxonomy.collections.filter(
+    ({ id, archived }) => !archived || id === form.storefrontCollectionId,
+  );
+  const categories = taxonomy.categories.filter(
+    ({ id, archived }) => !archived || form.storefrontCategories.includes(id),
+  );
   const preparation = product?.preparation;
   const preparationStatus =
     preparation?.status ??
@@ -536,27 +540,44 @@ export function AdminProductForm({
                 onChange={(value) => set("brand", value)}
                 placeholder="Atelier Lili"
               />
-              <TextField
-                id="collection"
-                label="Collection"
-                value={form.collection}
-                onChange={(value) => set("collection", value)}
-                placeholder="Terracotta 2026"
-              />
-            </div>
-            <div className="bo-grid-3">
               <div className="bo-field">
-                <label htmlFor="storefrontCategory">Catégorie boutique</label>
+                <label htmlFor="collection">Collection</label>
                 <select
-                  id="storefrontCategory"
-                  value={form.storefrontCategory}
-                  onChange={(event) => set("storefrontCategory", event.target.value)}
+                  id="collection"
+                  value={form.storefrontCollectionId}
+                  onChange={(event) => set("storefrontCollectionId", event.target.value)}
                 >
-                  <option value="">Automatique</option>
-                  {categories.map(({ id, label }) => (
-                    <option key={id} value={id}>{label}</option>
+                  <option value="">Sans collection</option>
+                  {form.storefrontCollectionId && !collections.some(({ id }) => id === form.storefrontCollectionId) && (
+                    <option value={form.storefrontCollectionId}>{product?.collection || "Collection actuelle"}</option>
+                  )}
+                  {collections.map(({ id, label, archived }) => (
+                    <option key={id} value={id}>{label}{archived ? " (archivée)" : ""}</option>
                   ))}
                 </select>
+              </div>
+            </div>
+            <fieldset className="grid min-w-0 gap-2">
+              <legend className="mb-1 text-sm font-semibold">Catégories de la boutique</legend>
+              <div className="bo-grid-3">
+                {categories.map(({ id, label, archived }) => (
+                  <label key={id} className="flex items-start gap-2 text-sm">
+                    <input
+                      className="mt-1"
+                      type="checkbox"
+                      checked={form.storefrontCategories.includes(id)}
+                      onChange={(event) => set("storefrontCategories", event.target.checked
+                        ? [...form.storefrontCategories, id]
+                        : form.storefrontCategories.filter((selected) => selected !== id))}
+                    />
+                    <span>{label}{archived ? " (archivée)" : ""}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-neutral-600">
+                Cochez les catégories souhaitées. La boutique classe automatiquement la fiche si vous ne cochez aucune catégorie.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   className="bo-button bo-button-ghost justify-self-start"
                   type="button"
@@ -566,34 +587,39 @@ export function AdminProductForm({
                 >
                   <Plus size={15} aria-hidden="true" /> Nouvelle catégorie
                 </button>
-                {creatingCategory && (
-                  <form
-                    className="bo-field"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void addCategory();
-                    }}
-                  >
-                    <label htmlFor="new-category">Nom de la catégorie</label>
-                    <input
-                      id="new-category"
-                      maxLength={80}
-                      minLength={2}
-                      required
-                      value={newCategory}
-                      onChange={(event) => setNewCategory(event.target.value)}
-                      disabled={busy === "category"}
-                    />
-                    <button
-                      className="bo-button bo-button-secondary justify-self-start"
-                      type="submit"
-                      disabled={Boolean(busy) || newCategory.trim().length < 2}
-                    >
-                      {busy === "category" ? "Ajout…" : "Ajouter la catégorie"}
-                    </button>
-                  </form>
-                )}
+                <Link className="bo-button bo-button-ghost" href="/admin/produits/classement">
+                  Gérer les catégories et collections
+                </Link>
               </div>
+              {creatingCategory && (
+                <form
+                  className="bo-field"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void addCategory();
+                  }}
+                >
+                  <label htmlFor="new-category">Nom de la catégorie</label>
+                  <input
+                    id="new-category"
+                    maxLength={80}
+                    minLength={2}
+                    required
+                    value={newCategory}
+                    onChange={(event) => setNewCategory(event.target.value)}
+                    disabled={busy === "category"}
+                  />
+                  <button
+                    className="bo-button bo-button-secondary justify-self-start"
+                    type="submit"
+                    disabled={Boolean(busy) || newCategory.trim().length < 2}
+                  >
+                    {busy === "category" ? "Ajout…" : "Ajouter la catégorie"}
+                  </button>
+                </form>
+              )}
+            </fieldset>
+            <div className="bo-grid-2">
               <div className="bo-field">
                 <label htmlFor="objectType">Type d’objet *</label>
                 <select
@@ -1086,7 +1112,7 @@ export function AdminProductForm({
                 <h2>Photos</h2>
                 <p>
                   Une photo principale suffit pour publier, sur fond blanc ou en
-                  mise en scène. Les autres angles sont facultatifs.
+                  mise en scène. Renseignez les six angles pour activer la vue interactive en boutique.
                 </p>
               </div>
             </div>
@@ -1556,8 +1582,8 @@ function toForm(product: AdminProduct): FormState {
     material: product.material,
     sku: product.sku ?? "",
     brand: product.brand ?? "",
-    collection: product.collection ?? "",
-    storefrontCategory: product.storefrontCategory ?? "",
+    storefrontCollectionId: product.storefrontCollectionId ?? "",
+    storefrontCategories: product.storefrontCategories ?? (product.storefrontCategory ? [product.storefrontCategory] : []),
     tags: (product.tags ?? []).join(", "),
     widthCm: product.widthCm ? String(product.widthCm) : "",
     heightCm: product.heightCm ? String(product.heightCm) : "",
@@ -1621,8 +1647,8 @@ function toPayload(form: FormState, published: boolean): Record<string, unknown>
     material: form.material.trim(),
     sku: form.sku.trim() || null,
     brand: form.brand.trim(),
-    collection: form.collection.trim(),
-    storefrontCategory: form.storefrontCategory || null,
+    storefrontCollectionId: form.storefrontCollectionId || null,
+    storefrontCategories: form.storefrontCategories,
     tags: form.tags,
     widthCm: width,
     heightCm: height,

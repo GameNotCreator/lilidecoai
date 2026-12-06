@@ -1,12 +1,13 @@
 import "server-only";
 import { cache } from "react";
 import {
-  resolveStorefrontCategory,
+  resolveStorefrontCategories,
   storefrontCategories,
 } from "../storefront-categories";
 import { collections, database } from "./mongodb";
 import {
   getStorefrontCatalog,
+  storefrontCollectionOptions,
   storefrontOrganization,
   storefrontProductFilter,
   storefrontProductResponse,
@@ -26,7 +27,7 @@ export const readStorefrontCategoryPage = cache(async (id: string) => {
     category,
     categories: catalog.categories,
     products: catalog.products.filter(
-      (product) => resolveStorefrontCategory(product) === id,
+      (product) => resolveStorefrontCategories(product).includes(id),
     ),
     visualizationAvailable: catalog.visualization.available,
   };
@@ -41,12 +42,15 @@ export const readStorefrontProductPage = cache(async (id: string) => {
     ...storefrontProductFilter(organization.id),
     id,
   });
+  const categories = storefrontCategories(organization.storefrontCategories);
   return product
     ? {
         product: storefrontProductResponse(
           product,
-          storefrontCategories(organization.storefrontCategories),
+          categories,
+          storefrontCollectionOptions(organization.storefrontCollections),
         ),
+        categories,
         available: storefrontVisualization().available,
       }
     : null;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { storefrontCategorySchema } from "./storefront-categories";
+import { resolveStorefrontCategory, storefrontCategorySchema } from "./storefront-categories";
 
 export const measurementChoiceCookie = "lilideco_measurement_v1";
 export type MeasurementChoice = "00" | "01" | "10" | "11";
@@ -28,6 +28,12 @@ export const measurementChannelSchema = z.enum([
 ]);
 export type MeasurementChannel = z.infer<typeof measurementChannelSchema>;
 
+export function measurementProductCategory(
+  product: Parameters<typeof resolveStorefrontCategory>[0],
+) {
+  return resolveStorefrontCategory(product) ?? "sans-categorie";
+}
+
 const productFields = {
   productId: z.uuid(),
   categoryId: storefrontCategorySchema,
@@ -39,6 +45,7 @@ export const measurementEventSchema = z.discriminatedUnion("name", [
     categoryId: storefrontCategorySchema,
   }),
   z.strictObject({ name: z.literal("product_viewed"), ...productFields }),
+  z.strictObject({ name: z.literal("visualizer_opened") }),
   z.strictObject({ name: z.literal("cart_item_added"), ...productFields }),
   z.strictObject({
     name: z.literal("checkout_started"),

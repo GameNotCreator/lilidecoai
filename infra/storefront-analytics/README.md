@@ -22,6 +22,16 @@ Vercel authentifie chaque lot transmis au Worker Cloudflare. La route de mesure 
 
 Le Worker attend uniquement le chemin `/collect`. Pour suspendre la mesure, retirer l’URL du Worker sur Vercel et redéployer. Cloudflare conserve les points pendant trois mois. [Configuration Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/get-started/) · [Rétention](https://developers.cloudflare.com/analytics/analytics-engine/limits/)
 
+## Afficher les statistiques dans le back-office
+
+1. Dans le compte Cloudflare qui héberge le Worker, créer un jeton API personnalisé limité à ce compte avec l’autorisation **Account › Account Analytics › Read**. Relever son identifiant de compte.
+2. Renseigner `STOREFRONT_ANALYTICS_ACCOUNT_ID` et `STOREFRONT_ANALYTICS_READ_TOKEN` dans l’environnement serveur de la boutique, puis la redéployer. Le jeton de lecture est distinct du secret utilisé pour les écritures du Worker.
+3. Ouvrir **Back office › Statistiques**, choisir une période et vérifier la fréquentation après l’arrivée des premiers événements. Le rapport présente les visites qui ont donné leur accord, les canaux d’arrivée, les étapes parcourues, les catégories ouvertes et les articles consultés ou ajoutés au panier.
+
+Si le Worker est déjà déployé, le redéployer avec cette version du dépôt pour commencer à mesurer les ouvertures du visualiseur. Les autres étapes restent collectées pendant la mise à jour.
+
+Le rapport lit directement les agrégats Cloudflare et les dates quotidiennes suivent UTC. Le total et le suivi des demandes proviennent de MongoDB et restent disponibles sans Cloudflare. Ils portent sur les demandes encore conservées, selon la durée de rétention de la boutique. [Autorisation du jeton Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/#authentication)
+
 ## Rapports dans Analytics Engine
 
 | Champ            | Valeur                                                                  |

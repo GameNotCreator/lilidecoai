@@ -171,6 +171,28 @@ describe("storefront audience measurement", () => {
     expect(outbound).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps existing events when a previous Worker rejects visualization events", async () => {
+    configured();
+    const batch: MeasurementBatch = {
+      ...sample,
+      events: [...sample.events, { name: "visualizer_opened" }],
+    };
+    const outbound = vi.fn(async (_url: string, { body }: RequestInit) => {
+      const sent = JSON.parse(String(body)) as MeasurementBatch;
+      return new Response(null, {
+        status: sent.events.some(({ name }) => name === "visualizer_opened")
+          ? 400
+          : 204,
+      });
+    });
+    vi.stubGlobal("fetch", outbound);
+
+    expect((await POST(publicPost("10", site, batch))).status).toBe(204);
+    expect(outbound).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(outbound.mock.calls[0]?.[1].body))).toEqual(batch);
+    expect(JSON.parse(String(outbound.mock.calls[1]?.[1].body))).toEqual(sample);
+  });
+
   it("keeps only approved acquisition buckets", () => {
     expect(
       measurementChannel(

@@ -64,12 +64,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 export default async function ProductPage({ params }: Props) {
-  const { product, available } = await getProduct(params);
+  const { product, available, categories } = await getProduct(params);
   const buyUrl = safeStorefrontUrl(product.buyUrl);
   const origin = siteOrigin();
   const category = product.storefrontCategory && product.storefrontCategoryLabel
     ? { name: product.storefrontCategoryLabel, path: categoryPath(product.storefrontCategory) }
     : null;
+  const productCategories = (product.storefrontCategories ?? []).flatMap((id) => {
+    const option = categories.find((entry) => entry.id === id);
+    return option ? [option] : [];
+  });
   return (
     <main className="storefront store-product-page">
       <script
@@ -111,6 +115,19 @@ export default async function ProductPage({ params }: Props) {
                 <div>
                   <dt>Matière</dt>
                   <dd>{product.material}</dd>
+                </div>
+              )}
+              {productCategories.length > 1 && (
+                <div>
+                  <dt>Catégories</dt>
+                  <dd>
+                    {productCategories.map(({ id, label }, index) => (
+                      <span key={id}>
+                        {index > 0 && ", "}
+                        <Link href={categoryPath(id)} className="underline" prefetch={false}>{label}</Link>
+                      </span>
+                    ))}
+                  </dd>
                 </div>
               )}
               {product.sku && (

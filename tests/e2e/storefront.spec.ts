@@ -59,7 +59,7 @@ test("keeps product description lines and bold subtitles from the back office", 
   }
 });
 
-test("storefront categories filter products and can be reassigned in the back office", async ({
+test("a product can appear in several storefront categories selected in the back office", async ({
   page,
 }) => {
   const sculpturePath = "/categories/sculptures-objets-deco";
@@ -91,10 +91,11 @@ test("storefront categories filter products and can be reassigned in the back of
   const endpoint = `/api/admin/products/${productId}`;
   const existing = await page.request.get(endpoint);
   expect(existing.ok()).toBe(true);
-  const { storefrontCategory } = await existing.json();
+  const { storefrontCategories } = await existing.json();
   try {
     await page.goto(`/admin/produits/${productId}`);
-    await page.getByLabel("Catégorie boutique").selectOption("sculptures-objets-deco");
+    await page.getByRole("checkbox", { name: "Sculptures & Objets Déco" }).check();
+    await page.getByRole("checkbox", { name: "Art de la Table" }).check();
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
 
@@ -102,6 +103,8 @@ test("storefront categories filter products and can be reassigned in the back of
     await expect(page.locator(".store-product-card h3")).toHaveText(["Vase Sable"]);
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
     expect(await (await page.request.get("/sitemap.xml")).text()).toContain(`${sculpturePath}</loc>`);
+    await page.goto("/categories/art-de-la-table");
+    await expect(titles).toHaveText(["Vase Sable"]);
 
     await page.goto("/?categorie=sculptures-objets-deco");
     await expect(category).toHaveValue("sculptures-objets-deco");
@@ -114,7 +117,7 @@ test("storefront categories filter products and can be reassigned in the back of
   } finally {
     const restored = await page.request.patch(endpoint, {
       headers,
-      data: { storefrontCategory: storefrontCategory ?? null },
+      data: { storefrontCategories },
     });
     expect(restored.ok()).toBe(true);
   }

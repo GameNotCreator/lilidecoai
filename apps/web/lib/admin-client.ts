@@ -1,4 +1,9 @@
-import type { StorefrontCategory } from "./storefront-categories";
+import type { StorefrontCategory, StorefrontTaxonomyOption } from "./storefront-categories";
+
+export interface AdminTaxonomy {
+  categories: StorefrontTaxonomyOption[];
+  collections: StorefrontTaxonomyOption[];
+}
 
 export interface AdminProductVariant {
   id: string;
@@ -56,7 +61,9 @@ export interface AdminProduct {
   buyUrl: string | null;
   brand: string;
   collection: string;
+  storefrontCollectionId?: string | null;
   storefrontCategory?: StorefrontCategory | null;
+  storefrontCategories?: StorefrontCategory[];
   tags: string[];
   priceCents: number | null;
   currency: string;

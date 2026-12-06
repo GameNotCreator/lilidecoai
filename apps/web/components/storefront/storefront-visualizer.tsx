@@ -56,6 +56,7 @@ import {
   CatalogLoading,
   ProductImage,
 } from "./storefront-catalog";
+import { useStorefrontMeasurement } from "./storefront-measurement";
 
 const sceneSchema = z.object({
   id: z.string().uuid(),
@@ -127,6 +128,11 @@ export function StorefrontVisualizer({
 }
 
 function VisualizationSession({ products }: { products: StorefrontProduct[] }) {
+  const track = useStorefrontMeasurement();
+  useEffect(() => {
+    track({ name: "visualizer_opened" });
+  }, [track]);
+
   const [consent, setConsent] = useState(false);
   const [scene, setScene] = useState<Scene | null>(null);
   const [sceneImageReady, setSceneImageReady] = useState(false);

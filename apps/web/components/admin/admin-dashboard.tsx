@@ -48,9 +48,14 @@ export function AdminDashboard() {
               : "Chargement de l’organisation…"}
           </p>
         </div>
-        <Link className="bo-button bo-button-primary" href="/admin/produits/nouveau">
-          Ajouter un produit
-        </Link>
+        <div className="bo-head-actions">
+          <Link className="bo-button bo-button-ghost" href="/admin/statistiques">
+            Voir les statistiques
+          </Link>
+          <Link className="bo-button bo-button-primary" href="/admin/produits/nouveau">
+            Ajouter un produit
+          </Link>
+        </div>
       </header>
 
       {error && <div className="bo-alert bo-alert-error">{error}</div>}

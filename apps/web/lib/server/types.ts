@@ -15,7 +15,8 @@ export interface OrganizationDocument {
   slug: string;
   createdAt: Date;
   storefrontProductOrder?: { ids: string[]; revision: number };
-  storefrontCategories?: import("../storefront-categories").StorefrontCategoryOption[];
+  storefrontCategories?: import("../storefront-categories").StorefrontTaxonomyOption[];
+  storefrontCollections?: import("../storefront-categories").StorefrontTaxonomyOption[];
   storefrontCategoryOrder?: { ids: string[]; revision: number };
   storefrontSkuSequence?: number;
 }
@@ -100,7 +101,9 @@ export interface ProductDocument {
   buyUrl: string | null;
   brand?: string;
   collection?: string;
+  storefrontCollectionId?: string | null;
   storefrontCategory?: import("../storefront-categories").StorefrontCategory | null;
+  storefrontCategories?: import("../storefront-categories").StorefrontCategory[];
   tags?: string[];
   priceCents?: number | null;
   currency?: string;

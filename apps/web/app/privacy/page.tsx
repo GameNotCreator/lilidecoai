@@ -77,8 +77,8 @@ export default function PrivacyPage() {
       <p>
         Lorsqu’elle est disponible, la mesure de fréquentation est activée
         avec votre accord. Cloudflare Analytics Engine reçoit un identifiant
-        aléatoire de visite, un canal d’arrivée, une taille d’écran par
-        catégorie et les étapes de consultation ou de demande. Les événements
+        aléatoire de visite, un canal d’arrivée, une taille d’écran approximative
+        et les étapes de consultation, de visualisation ou de demande. Les événements
         peuvent contenir la référence d’un article ou d’une catégorie du
         catalogue. Les points de mesure sont conservés trois mois par Cloudflare.
       </p>

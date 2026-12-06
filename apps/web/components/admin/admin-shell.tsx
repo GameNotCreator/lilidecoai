@@ -5,7 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
+  ChartNoAxesColumn,
   Boxes,
+  FolderTree,
   ExternalLink,
   LayoutDashboard,
   ListOrdered,
@@ -21,8 +23,10 @@ const links = [
   { href: "/admin", label: "Tableau de bord", icon: LayoutDashboard },
   { href: "/admin/produits", label: "Banque de produits", icon: Boxes },
   { href: "/admin/produits/ordre", label: "Ordre du catalogue", icon: ListOrdered },
+  { href: "/admin/produits/classement", label: "Catégories et collections", icon: FolderTree },
   { href: "/admin/produits/nouveau", label: "Nouveau produit", icon: PlusCircle },
   { href: "/admin/commandes", label: "Commandes", icon: ClipboardList },
+  { href: "/admin/statistiques", label: "Statistiques", icon: ChartNoAxesColumn },
   { href: "/admin/operations", label: "Opérations IA", icon: Activity },
 ];
 
@@ -100,6 +104,7 @@ function isActive(pathname: string, href: string): boolean {
   if (href === "/admin/produits") {
     return pathname.startsWith("/admin/produits") &&
       pathname !== "/admin/produits/nouveau" &&
+      pathname !== "/admin/produits/classement" &&
       pathname !== "/admin/produits/ordre";
   }
   return pathname === href;

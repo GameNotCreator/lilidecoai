@@ -2,12 +2,12 @@ import "server-only";
 import { retirePreparedProduct } from "./prepared-view-retention";
 import { currentPlanarTexture } from "../planar-texture";
 import { replaceLegacyStoreName } from "../site";
+import { AdminProductError } from "./admin-product-error";
 import {
-  storefrontCategories,
-  storefrontCategoryId,
-  storefrontCategoryLabel,
-  storefrontCategoryOptionSchema,
-} from "../storefront-categories";
+  legacyStorefrontCollections,
+  resolveStorefrontCollectionId,
+  storefrontCollectionId,
+} from "./storefront-collections";
 import { spatialPreparationForCatalog } from "./spatial-policy";
 import { productPreparationStatus } from "./product-preparation";
 
@@ -46,63 +46,8 @@ export {
   type ListQuery,
 } from "./admin-product-schema";
 
-export class AdminProductError extends Error {
-  constructor(
-    message: string,
-    public readonly status = 422,
-  ) {
-    super(message);
-  }
-}
-
-export function assertStorefrontCategory(
-  organization: OrganizationDocument,
-  category: string | null | undefined,
-) {
-  if (
-    category &&
-    !storefrontCategoryLabel(category, storefrontCategories(organization.storefrontCategories))
-  ) {
-    throw new AdminProductError(
-      "Cette catégorie n’existe pas dans le catalogue.",
-    );
-  }
-}
-
-export async function addStorefrontCategory(
-  db: Db,
-  organization: OrganizationDocument,
-  label: string,
-) {
-  const parsed = storefrontCategoryOptionSchema.safeParse({
-    id: storefrontCategoryId(label),
-    label,
-  });
-  if (!parsed.success) {
-    throw new AdminProductError(
-      "Indiquez un nom de catégorie avec des lettres ou des chiffres.",
-    );
-  }
-  const category = parsed.data;
-  const conflict = "Une catégorie porte déjà ce nom.";
-  const categories = storefrontCategories(organization.storefrontCategories);
-  if (storefrontCategoryLabel(category.id, categories)) {
-    throw new AdminProductError(conflict, 409);
-  }
-  const updated = await collections(db).organizations.findOneAndUpdate(
-    { id: organization.id, "storefrontCategories.id": { $ne: category.id } },
-    { $push: { storefrontCategories: category } },
-    { returnDocument: "after" },
-  );
-  if (!updated) throw new AdminProductError(conflict, 409);
-  return {
-    category,
-    categories: storefrontCategories(
-      updated.storefrontCategories,
-      updated.storefrontCategoryOrder?.ids,
-    ),
-  };
-}
+export { AdminProductError } from "./admin-product-error";
+export { addStorefrontCategory, assertStorefrontCategory } from "./admin-taxonomy";
 
 /**
  * The back office writes into one organization — the storefront the site
@@ -134,6 +79,7 @@ export async function listProducts(
   db: Db,
   organizationId: string,
   query: ListQuery,
+  managedCollections?: OrganizationDocument["storefrontCollections"],
 ): Promise<{
   items: ReturnType<typeof adminProductResponse>[];
   total: number;
@@ -143,8 +89,11 @@ export async function listProducts(
   counts: Record<string, number>;
 }> {
   const c = collections(db);
-  const base = baseFilter(organizationId, query);
-  const filter = productQueryFilter(organizationId, query);
+  const collectionFilters = await managedCollectionFilters(
+    db, organizationId, query, managedCollections,
+  );
+  const base = baseFilter(organizationId, query, collectionFilters);
+  const filter = productQueryFilter(organizationId, query, collectionFilters);
   const [items, total, counts] = await Promise.all([
     c.products
       .find(filter)
@@ -209,7 +158,13 @@ export async function createProduct(
     buyUrl: input.buyUrl ?? null,
     brand: input.brand,
     collection: input.collection,
-    storefrontCategory: input.storefrontCategory ?? null,
+    storefrontCollectionId: resolveStorefrontCollectionId(input),
+    storefrontCategory: input.storefrontCategories
+      ? input.storefrontCategories[0] ?? null
+      : input.storefrontCategory ?? null,
+    ...(input.storefrontCategories
+      ? { storefrontCategories: input.storefrontCategories }
+      : {}),
     tags: input.tags,
     priceCents: roundOrNull(input.priceCents),
     currency: input.currency.toUpperCase(),
@@ -579,7 +534,10 @@ export function adminProductResponse(product: ProductDocument) {
     visualizationBlockedReason: product.visualizationBlockedReason ?? null,
     sourceAssetId: product.assetId ?? null,
     sourcePhotoUrls: product.sourcePhotoUrls,
+    storefrontCollectionId: resolveStorefrontCollectionId(product),
     storefrontCategory: product.storefrontCategory ?? null,
+    storefrontCategories: product.storefrontCategories ??
+      (product.storefrontCategory ? [product.storefrontCategory] : []),
     stagedPhotoUrl: assetUrl(product.stagedAssetId),
     planarTexture: currentPlanarTexture(product),
     organizationId: product.organizationId,
@@ -595,7 +553,13 @@ export function adminProductResponse(product: ProductDocument) {
   };
 }
 
-export function productsToCsv(products: ProductDocument[]): string {
+export function productsToCsv(
+  products: ProductDocument[],
+  managedCollections: OrganizationDocument["storefrontCollections"] = [],
+): string {
+  const collectionNames = new Map(
+    managedCollections.map(({ id, label }) => [id, label]),
+  );
   const header = [
     "id",
     "nom",
@@ -625,7 +589,8 @@ export function productsToCsv(products: ProductDocument[]): string {
     product.sku ?? "",
     product.objectType ?? "other",
     replaceLegacyStoreName(product.brand ?? ""),
-    replaceLegacyStoreName(product.collection ?? ""),
+    collectionNames.get(resolveStorefrontCollectionId(product) ?? "") ??
+      replaceLegacyStoreName(product.collection ?? ""),
     product.material,
     product.placementType,
     product.widthCm,
@@ -659,6 +624,7 @@ function csvCell(value: unknown): string {
 function baseFilter(
   organizationId: string,
   query: ListQuery,
+  collectionFilters: Filter<ProductDocument>[] = [],
 ): Filter<ProductDocument> {
   const filter: Filter<ProductDocument> = { organizationId };
   if (query.objectType !== "all") filter.objectType = query.objectType;
@@ -675,6 +641,7 @@ function baseFilter(
       { collection: pattern },
       { description: pattern },
       { tags: pattern },
+      ...collectionFilters,
     ];
   }
   return filter;
@@ -684,11 +651,33 @@ function baseFilter(
 export function productQueryFilter(
   organizationId: string,
   query: ListQuery,
+  collectionFilters: Filter<ProductDocument>[] = [],
 ): Filter<ProductDocument> {
   return {
-    ...baseFilter(organizationId, query),
+    ...baseFilter(organizationId, query, collectionFilters),
     ...statusFilter(query.status),
   };
+}
+
+export async function managedCollectionFilters(
+  db: Db,
+  organizationId: string,
+  query: ListQuery,
+  managedCollections: OrganizationDocument["storefrontCollections"] = [],
+): Promise<Filter<ProductDocument>[]> {
+  if (!query.q || !managedCollections.length) return [];
+  const pattern = new RegExp(escapeRegExp(query.q), "i");
+  const matchingIds = new Set(
+    managedCollections.filter(({ label }) => pattern.test(label)).map(({ id }) => id),
+  );
+  if (!matchingIds.size) return [];
+  const managedIds = managedCollections.map(({ id }) => id);
+  const legacyNames = (await legacyStorefrontCollections(db, organizationId, managedIds))
+    .filter((label) => matchingIds.has(storefrontCollectionId(label)));
+  return [
+    { storefrontCollectionId: { $in: [...matchingIds] } },
+    { storefrontCollectionId: { $nin: managedIds }, collection: { $in: legacyNames } },
+  ];
 }
 
 function statusFilter(
@@ -759,7 +748,14 @@ function documentFields(
   if (input.sku !== undefined) fields.sku = input.sku;
   if (input.brand !== undefined) fields.brand = input.brand;
   if (input.collection !== undefined) fields.collection = input.collection;
-  if (input.storefrontCategory !== undefined) fields.storefrontCategory = input.storefrontCategory;
+  if (input.storefrontCollectionId !== undefined || input.collection !== undefined) {
+    fields.storefrontCollectionId = resolveStorefrontCollectionId(input);
+  }
+  if (input.storefrontCategories !== undefined || input.storefrontCategory !== undefined) {
+    fields.storefrontCategories = input.storefrontCategories ??
+      (input.storefrontCategory ? [input.storefrontCategory] : []);
+    fields.storefrontCategory = fields.storefrontCategories[0] ?? null;
+  }
   if (input.tags !== undefined) fields.tags = input.tags;
   if (input.widthCm !== undefined) fields.widthCm = input.widthCm;
   if (input.heightCm !== undefined) fields.heightCm = input.heightCm;

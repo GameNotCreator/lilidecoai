@@ -25,9 +25,16 @@ export const storefrontCategoryOptionSchema = z.object({
   id: storefrontCategorySchema,
   label: storefrontCategoryLabelSchema,
 });
+export const storefrontCategoryIdsSchema = z
+  .array(storefrontCategorySchema)
+  .max(500)
+  .transform((ids) => [...new Set(ids)]);
 export type StorefrontCategoryOption = z.infer<
   typeof storefrontCategoryOptionSchema
 >;
+export type StorefrontTaxonomyOption = StorefrontCategoryOption & {
+  archived?: boolean;
+};
 
 export const defaultStorefrontCategories: StorefrontCategoryOption[] =
   Object.entries(STOREFRONT_CATEGORY_LABELS).map(([id, label]) => ({
@@ -36,15 +43,29 @@ export const defaultStorefrontCategories: StorefrontCategoryOption[] =
   }));
 
 export function storefrontCategories(
-  stored?: readonly StorefrontCategoryOption[],
+  stored?: readonly StorefrontTaxonomyOption[],
+  orderedIds?: readonly string[],
+): StorefrontCategoryOption[] {
+  return managedStorefrontCategories(stored, orderedIds)
+    .filter(({ archived }) => !archived)
+    .map(({ id, label }) => ({ id, label }));
+}
+
+export function managedStorefrontCategories(
+  stored?: readonly StorefrontTaxonomyOption[],
   orderedIds?: readonly string[],
 ) {
-  const categories = new Map(
+  const categories = new Map<string, StorefrontTaxonomyOption>(
     defaultStorefrontCategories.map((category) => [category.id, category]),
   );
   for (const entry of Array.isArray(stored) ? stored : []) {
     const category = storefrontCategoryOptionSchema.safeParse(entry);
-    if (category.success) categories.set(category.data.id, category.data);
+    if (category.success) {
+      categories.set(category.data.id, {
+        ...category.data,
+        ...(entry.archived === true ? { archived: true } : {}),
+      });
+    }
   }
   return orderStorefrontItems([...categories.values()], orderedIds);
 }
@@ -60,7 +81,7 @@ export function storefrontCategoryId(label: string) {
 }
 
 export function storefrontCategoryLabel(
-  id: StorefrontCategory,
+  id: StorefrontCategory | undefined,
   categories = defaultStorefrontCategories,
 ) {
   return categories.find((category) => category.id === id)?.label;
@@ -68,9 +89,9 @@ export function storefrontCategoryLabel(
 
 export function populatedStorefrontCategories(catalog: {
   categories: StorefrontCategoryOption[];
-  products: Parameters<typeof resolveStorefrontCategory>[0][];
+  products: CategoryProduct[];
 }) {
-  const active = new Set(catalog.products.map(resolveStorefrontCategory));
+  const active = new Set(catalog.products.flatMap(resolveStorefrontCategories));
   return catalog.categories.filter(({ id }) => active.has(id));
 }
 
@@ -116,15 +137,25 @@ const categoryByName: ReadonlyArray<readonly [RegExp, StorefrontCategory]> = [
   ],
 ];
 
-/** Classify existing products when no category has been chosen in the back office. */
-export function resolveStorefrontCategory(product: {
+type CategoryProduct = {
   name: string;
   objectType?: string;
   storefrontCategory?: StorefrontCategory | null;
-}): StorefrontCategory {
-  const stored = storefrontCategorySchema.safeParse(product.storefrontCategory);
-  if (stored.success) return stored.data;
+  storefrontCategories?: readonly StorefrontCategory[];
+};
 
+/** Prefer explicit assignments, then classify products created before categories were assigned. */
+export function resolveStorefrontCategories(product: CategoryProduct): StorefrontCategory[] {
+  if (product.storefrontCategories) return [...new Set(product.storefrontCategories)];
+  const stored = storefrontCategorySchema.safeParse(product.storefrontCategory);
+  return [stored.success ? stored.data : inferStorefrontCategory(product)];
+}
+
+export function resolveStorefrontCategory(product: CategoryProduct) {
+  return resolveStorefrontCategories(product)[0];
+}
+
+function inferStorefrontCategory(product: CategoryProduct): StorefrontCategory {
   const name = product.name
     .trim()
     .normalize("NFD")

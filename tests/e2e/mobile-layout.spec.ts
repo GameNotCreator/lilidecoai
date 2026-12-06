@@ -38,9 +38,13 @@ async function comfortableTarget(locator: Locator) {
 
 test.beforeAll(async ({ request }, info) => {
   if (info.project.name !== "mobile") return;
-  // Existing local demo fixture is needed only for the server-rendered product
-  // detail page. The storefront below uses the real-name browser fixture.
-  expect((await request.get("/v1/products", { timeout: 120_000 })).ok()).toBe(true);
+  // Seed the server-rendered home catalogue and product detail. The browser
+  // fixture below still supplies the basket, checkout and visualizer.
+  const seeded = await request.get("/v1/products", { timeout: 120_000 });
+  expect(seeded.ok()).toBe(true);
+  expect(await seeded.json()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: demoProductId, name: "Vase Sable" }),
+  ]));
 });
 
 for (const width of [320, 375, 430]) {
@@ -97,8 +101,10 @@ for (const width of [320, 375, 430]) {
       await route.fulfill({ contentType: "image/jpeg", body: buffer });
     });
     await page.goto("/");
-    await expect(page.locator(".store-product-card")).toHaveCount(3);
-    await expect(page.getByRole("heading", { name: /L’art de choisir/ })).toBeVisible();
+    const featuredName = "Vase Sable";
+    const heading = page.getByRole("heading", { level: 1, name: /L’art de choisir/ });
+    await expect(heading).toContainText("ou de se l’offrir");
+    await expect(page.getByText("Art · Artisanat · Design · Décoration", { exact: false })).toBeVisible();
     const hero = page.locator(".store-hero-visual img");
     await expect(hero).toHaveCount(1);
     await expect.poll(() => hero.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -107,11 +113,11 @@ for (const width of [320, 375, 430]) {
     await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     await page.screenshot({ path: `artifacts/mobile-layout-2026-09-29/home-${width}.png` });
     const search = page.getByLabel("Rechercher un article");
-    await search.fill("Grenade");
+    await search.fill(featuredName);
     await expect(search).toBeFocused();
     expect(await search.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
     await comfortableTarget(page.getByRole("button", { name: "Rechercher", exact: true }));
-    await page.getByRole("button", { name: `Découvrir ${products[0]!.name}` }).click();
+    await page.getByRole("button", { name: `Découvrir ${featuredName}` }).click();
     const detail = page.getByRole("dialog");
     await expect(detail).toBeVisible();
     await noHorizontalOverflow(page);

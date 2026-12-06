@@ -1,0 +1,146 @@
+.period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+
+.ranking {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranking li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 6px 12px;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.ranking a,
+.dailyDetails summary {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ranking strong,
+.orders dt {
+  white-space: nowrap;
+}
+
+.ranking strong span {
+  color: var(--bo-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.track {
+  grid-column: 1 / -1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #eeede8;
+}
+
+.track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #4c6958;
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px;
+}
+
+.chartAxis,
+.chartDates {
+  display: flex;
+  justify-content: space-between;
+  color: var(--bo-muted);
+  font-size: 0.72rem;
+}
+
+.chartAxis {
+  flex-direction: column;
+  align-items: flex-end;
+  height: 10rem;
+}
+
+.chartBars {
+  display: flex;
+  height: 10rem;
+  align-items: end;
+  gap: clamp(1px, 0.35vw, 4px);
+  border-block: 1px solid var(--bo-line);
+}
+
+.chartBars > span {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background: #4c6958;
+}
+
+.chartDates {
+  margin-top: 6px;
+}
+
+.dailyDetails {
+  margin-top: 18px;
+  font-size: 0.8rem;
+}
+
+.dailyDetails summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.dailyDetails table {
+  min-width: 0;
+  margin-top: 10px;
+}
+
+.orders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+}
+
+.orders > div {
+  min-width: min(120px, 100%);
+  flex: 1;
+  border: 1px solid var(--bo-line);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.orders dt {
+  color: var(--bo-muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.orders dd {
+  margin: 2px 0 0;
+  font-size: 1.3rem;
+  font-weight: 730;
+}
+
+@media (max-width: 760px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}

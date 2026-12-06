@@ -14,21 +14,16 @@ export function StorefrontHeader() {
   const count = cartQuantity(lines);
   return (
     <header className="store-header">
-      <div className="store-announcement">
-        Art · Artisanat · Design · Décoration
-      </div>
       <div className="store-shell store-header-inner">
         <Link href="/" className="store-brand" aria-label={`${storeIdentity.name}, accueil`}>
-          <span className="store-logo-window">
-            <Image
-              src="/brand/lilideco-logo.png"
-              width={674}
-              height={674}
-              alt={storeIdentity.name}
-              sizes="(max-width: 760px) 168px, 280px"
-              loading="eager"
-            />
-          </span>
+          <Image
+            src={storeIdentity.logo.url}
+            width={storeIdentity.logo.width}
+            height={storeIdentity.logo.height}
+            alt=""
+            sizes="(max-width: 360px) 124px, (max-width: 760px) 145px, 250px"
+            loading="eager"
+          />
         </Link>
         <nav aria-label="Navigation principale" className="store-nav">
           <Link href="/" aria-current={path === "/" ? "page" : undefined}>
@@ -70,10 +65,11 @@ export function StorefrontFooter({ measurement }: {
             aria-label={`${storeIdentity.name}, accueil`}
           >
             <Image
-              src="/brand/lilideco-monogram-transparent.png"
-              width={72}
-              height={72}
-              alt="By L"
+              src={storeIdentity.logo.url}
+              width={storeIdentity.logo.width}
+              height={storeIdentity.logo.height}
+              alt=""
+              sizes="(max-width: 760px) 124px, 160px"
             />
           </Link>
           <p>{storeIdentity.name} · Concept store</p>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Plus, ScanLine } from "lucide-react";
 import { useStorefrontCart } from "@/lib/storefront-cart";
 import { type StorefrontProduct } from "@/lib/storefront";
-import { resolveStorefrontCategory } from "@/lib/storefront-categories";
+import { measurementProductCategory } from "@/lib/storefront-measurement";
 import { useStorefrontMeasurement } from "./storefront-measurement";
 import { VisualizationLink } from "./visualization-link";
 export function ProductActions({
@@ -18,7 +18,7 @@ export function ProductActions({
   const [notice, setNotice] = useState("");
   const track = useStorefrontMeasurement();
   const productId = product.id;
-  const categoryId = resolveStorefrontCategory(product);
+  const categoryId = measurementProductCategory(product);
   useEffect(() => {
     track({ name: "product_viewed", productId, categoryId });
   }, [track, productId, categoryId]);

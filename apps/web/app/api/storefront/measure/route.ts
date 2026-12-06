@@ -5,6 +5,7 @@ import { storefrontAnalyticsDestination } from "@/lib/server/storefront-measurem
 import {
   readMeasurementBatch,
   readMeasurementChoice,
+  type MeasurementBatch,
 } from "@/lib/storefront-measurement";
 
 function response(status: number) {
@@ -43,14 +44,25 @@ export async function POST(request: Request) {
       : result.batch.visitId;
 
   try {
-    const upstream = await fetch(destination.url, {
-      method: "POST",
-      headers: { ...headers, "X-Storefront-Rate-Key": rateKey },
-      body: JSON.stringify(result.batch),
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(2500),
-    });
+    const signal = AbortSignal.timeout(2500);
+    const send = (batch: MeasurementBatch) =>
+      fetch(destination.url, {
+        method: "POST",
+        headers: { ...headers, "X-Storefront-Rate-Key": rateKey },
+        body: JSON.stringify(batch),
+        cache: "no-store",
+        redirect: "error",
+        signal,
+      });
+    let upstream = await send(result.batch);
+    if (upstream.status === 400) {
+      // Older Workers reject the entire batch before writing any events.
+      const events = result.batch.events.filter(({ name }) => name !== "visualizer_opened");
+      if (events.length < result.batch.events.length) {
+        if (!events.length) return response(204);
+        upstream = await send({ ...result.batch, events });
+      }
+    }
     return response(upstream.ok ? 204 : upstream.status === 429 ? 429 : 503);
   } catch {
     return response(503);

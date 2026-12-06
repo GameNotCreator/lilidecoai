@@ -68,7 +68,7 @@ export default async function HomePage({ searchParams }: Props) {
                 "@id": organization,
                 name: storeIdentity.name,
                 url: home,
-                logo: `${home}brand/lilideco-logo.png`,
+                logo: new URL(storeIdentity.logo.url, home).href,
                 telephone: storeIdentity.telephone,
                 sameAs: [storeIdentity.instagram, storeIdentity.facebook],
               },
