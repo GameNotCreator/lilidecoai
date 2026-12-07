@@ -127,8 +127,8 @@ export function ProductGallery({
 }) {
   const [mode, setMode] = useState<"photo" | "staged" | "rotation" | "model">(showStagedFirst ? "staged" : "photo");
   const hasStaged = Boolean(safeStorefrontUrl(product.stagedPhotoUrl));
-  const photos = product.rotationPhotos;
   const hasModel = product.id === GIGGI_PRODUCT_ID;
+  const photos = hasModel ? undefined : product.rotationPhotos;
   if (!hasStaged && !photos && !hasModel)
     return <ProductImage product={product} eager={eager} />;
 
@@ -148,8 +148,8 @@ export function ProductGallery({
       )}
       {photos && (
         <button type="button" aria-pressed={rotating} onClick={() => setMode("rotation")}>
-          {!hasModel && <Rotate3d size={17} aria-hidden="true" />}
-          {hasModel ? "Angles photo" : "Vue interactive"}
+          <Rotate3d size={17} aria-hidden="true" />
+          Vue interactive
         </button>
       )}
       {hasModel && (
@@ -161,7 +161,7 @@ export function ProductGallery({
     </div>
   );
   return (
-    <div className={`store-product-gallery${controlsFirst ? " store-product-gallery-rotatable" : ""}${hasModel ? " store-product-gallery-model" : ""}`}>
+    <div className={`store-product-gallery${controlsFirst ? " store-product-gallery-rotatable" : ""}`}>
       {controlsFirst && controls}
       {showingModel ? (
         <ProductModelViewer
