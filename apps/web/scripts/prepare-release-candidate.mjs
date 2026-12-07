@@ -24,9 +24,9 @@ const EXCLUDED_DIRS = new Set([".git", ".vercel", ".next", ".venv", "node_module
   "tests", "test", "__tests__", "__scratch", "coverage", "dist", "build", "services", "testpratiques",
   "artifacts", "corpus", "photos", "models", "fixtures"]);
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".css", ".svg"]);
-// Exact reviewed public brand assets only. Room photos and arbitrary binaries
+// Exact reviewed public assets only. Room photos and arbitrary binaries
 // remain excluded, including any replacement hidden behind one of these names.
-const PUBLIC_BRAND_ASSETS = new Map([
+const PUBLIC_BINARY_ASSETS = new Map([
   ["apps/web/public/brand/visualiser-chez-vous.png", "ac9a900306c6fef28415ea040b7de010eb89aa11e1dce5bbd421f59be80963a8"],
   ["apps/web/public/brand/lilideco-logo.png", "6db512337680869b37f381537abb523d05523a10ba379cc53d0dee07c5f5e2ec"],
   ["apps/web/public/brand/lilideco-wordmark.png", "10123a66e905142ea74b153e18fd9bcd99a583d2bfd014d750cbd8531e7eaf59"],
@@ -35,6 +35,7 @@ const PUBLIC_BRAND_ASSETS = new Map([
   ["apps/web/public/brand/coffret-cadeau-ceramique.jpg", "498e7692b4adfa3bfe4177c640051164a80390f282eaa6f8f894e5538d06870e"],
   ["apps/web/public/brand/lilideco-monogram-transparent.png", "65527227d1a50817ebe74efdd036686ef3637cc454533bfe10adeb4a8b236401"],
   ["apps/web/public/brand/lilideco-signature-transparent.png", "dec7aa645aee2e6d19e1d631601a858c54bbc0ab832466752ef2cf71f0e315bc"],
+  ["apps/web/public/3d/giggi-tortue-3d.glb", "30384dcc6aad662a7439c18d94cbed6fbd7339f30cab76b6c970a31d8c7ad6eb"],
 ]);
 const BUILD_OUTPUTS = ["**/node_modules/**", "apps/web/.next/**", "apps/web/*.tsbuildinfo", "packages/*/*.tsbuildinfo"];
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -85,15 +86,15 @@ function skippedSource(path) {
 
 function permittedBootstrap(path) {
   return safeRelative(path) && !secretFilename(path) && !skippedSource(path)
-    && (REQUIRED_FILES.includes(path) || PUBLIC_BRAND_ASSETS.has(path)
+    && (REQUIRED_FILES.includes(path) || PUBLIC_BINARY_ASSETS.has(path)
       || (SOURCE_TREES.some((tree) => path.startsWith(`${tree}/`))
         && SOURCE_EXTENSIONS.has(extname(path).toLowerCase())));
 }
 
 function inspectText(path, bytes) {
   if (bytes.length > MAX_FILE_BYTES) throw new Error(`Oversized release source: ${path}`);
-  if (PUBLIC_BRAND_ASSETS.has(path)) {
-    if (sha(bytes) !== PUBLIC_BRAND_ASSETS.get(path)) throw new Error(`Public brand asset differs from reviewed bytes: ${path}`);
+  if (PUBLIC_BINARY_ASSETS.has(path)) {
+    if (sha(bytes) !== PUBLIC_BINARY_ASSETS.get(path)) throw new Error(`Public asset differs from reviewed bytes: ${path}`);
     return "";
   }
   let text;
@@ -226,7 +227,7 @@ async function snapshot(sourceRoot) {
       if (info.isSymbolicLink()) throw new Error(`Symbolic link or junction refused: ${child}`);
       if (secretFilename(child)) throw new Error(`Forbidden source filename: ${child}`);
       if (info.isDirectory()) await walk(child);
-      else if (!info.isFile() || (!SOURCE_EXTENSIONS.has(extname(name).toLowerCase()) && !PUBLIC_BRAND_ASSETS.has(child)))
+      else if (!info.isFile() || (!SOURCE_EXTENSIONS.has(extname(name).toLowerCase()) && !PUBLIC_BINARY_ASSETS.has(child)))
         throw new Error(`Unlisted source asset refused: ${child}`);
       else await add(child);
     }

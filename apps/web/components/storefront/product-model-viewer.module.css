@@ -1,0 +1,99 @@
+.viewer {
+  min-width: 0;
+  margin: 0;
+}
+
+.viewport {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 6px;
+  background: #f4f4f4;
+  color: var(--store-muted, #595959);
+}
+
+.viewport:focus-visible {
+  outline: 2px solid var(--store-ink, #171717);
+  outline-offset: 3px;
+}
+
+.surface {
+  position: absolute;
+  inset: 0;
+}
+
+.surface canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.surface canvas:active {
+  cursor: grabbing;
+}
+
+.message {
+  position: relative;
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.message button {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.caption {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-block-start: 12px;
+  text-align: center;
+  color: var(--store-muted, #595959);
+  font-size: 14px;
+}
+
+.caption p {
+  margin: 0;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--store-border, #e5e5e5);
+  border-radius: 6px;
+  color: var(--store-ink, #171717);
+  background: transparent;
+  cursor: pointer;
+}
+
+.controls button:is(:hover, :active) {
+  background: #eee;
+}
+
+:global(.store-dialog) .viewport {
+  max-height: min(55dvh, 420px);
+}
+
+@media (max-width: 680px) {
+  :global(.store-dialog) .viewport {
+    max-height: min(36dvh, 300px);
+  }
+}

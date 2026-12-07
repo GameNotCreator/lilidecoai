@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import Link, { useLinkStatus } from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -7,6 +8,7 @@ import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNo
 import {
   ArrowDown,
   ArrowRight,
+  Box,
   Check,
   ImageIcon,
   Plus,
@@ -38,6 +40,22 @@ import { StorefrontCatalogueView, useStorefrontMeasurement } from "./storefront-
 import { measurementProductCategory } from "@/lib/storefront-measurement";
 import { VisualizationLink } from "./visualization-link";
 import { StorefrontPagination } from "./storefront-pagination";
+
+const ProductModelViewer = dynamic(
+  () => import("./product-model-viewer").then(({ ProductModelViewer }) => ProductModelViewer),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="store-product-image">
+        <span className="store-image-placeholder" role="status">Chargement de la vue 3D…</span>
+      </div>
+    ),
+  },
+);
+
+const GIGGI_PRODUCT_ID = "4ddac0ec-47be-42f5-929d-4039252d6d33";
+const GIGGI_MODEL_SRC = "/3d/giggi-tortue-3d.glb";
+
 export function ProductImage({
   product,
   className = "",
@@ -107,17 +125,20 @@ export function ProductGallery({
   eager?: boolean;
   showStagedFirst?: boolean;
 }) {
-  const [mode, setMode] = useState<"photo" | "staged" | "rotation">(showStagedFirst ? "staged" : "photo");
+  const [mode, setMode] = useState<"photo" | "staged" | "rotation" | "model">(showStagedFirst ? "staged" : "photo");
   const hasStaged = Boolean(safeStorefrontUrl(product.stagedPhotoUrl));
   const photos = product.rotationPhotos;
-  if (!hasStaged && !photos)
+  const hasModel = product.id === GIGGI_PRODUCT_ID;
+  if (!hasStaged && !photos && !hasModel)
     return <ProductImage product={product} eager={eager} />;
 
   const staged = hasStaged && mode === "staged";
   const rotating = Boolean(photos) && mode === "rotation";
+  const showingModel = hasModel && mode === "model";
+  const controlsFirst = Boolean(photos) || hasModel;
   const controls = (
-    <div className="store-gallery-controls" role="group" aria-label="Photos de l’article">
-      <button type="button" aria-pressed={!staged && !rotating} onClick={() => setMode("photo")}>
+    <div className="store-gallery-controls" role="group" aria-label={hasModel ? "Vues de l’article" : "Photos de l’article"}>
+      <button type="button" aria-pressed={!staged && !rotating && !showingModel} onClick={() => setMode("photo")}>
         Photo de l’article
       </button>
       {hasStaged && (
@@ -127,21 +148,34 @@ export function ProductGallery({
       )}
       {photos && (
         <button type="button" aria-pressed={rotating} onClick={() => setMode("rotation")}>
-          <Rotate3d size={17} aria-hidden="true" />
-          Vue interactive
+          {!hasModel && <Rotate3d size={17} aria-hidden="true" />}
+          {hasModel ? "Angles photo" : "Vue interactive"}
+        </button>
+      )}
+      {hasModel && (
+        <button type="button" aria-pressed={showingModel} onClick={() => setMode("model")}>
+          <Box size={17} aria-hidden="true" />
+          Vue 3D
         </button>
       )}
     </div>
   );
   return (
-    <div className={`store-product-gallery${photos ? " store-product-gallery-rotatable" : ""}`}>
-      {photos && controls}
-      {rotating && photos ? (
+    <div className={`store-product-gallery${controlsFirst ? " store-product-gallery-rotatable" : ""}${hasModel ? " store-product-gallery-model" : ""}`}>
+      {controlsFirst && controls}
+      {showingModel ? (
+        <ProductModelViewer
+          src={GIGGI_MODEL_SRC}
+          name={product.name}
+          upAxis="z"
+          onFallback={() => setMode("photo")}
+        />
+      ) : rotating && photos ? (
         <ProductPhotoRotation name={product.name} photos={photos} />
       ) : (
         <ProductImage product={product} eager={eager} staged={staged} />
       )}
-      {!photos && controls}
+      {!controlsFirst && controls}
     </div>
   );
 }
