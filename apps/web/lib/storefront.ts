@@ -44,6 +44,7 @@ export const storefrontProductSchema = productSchema
   .extend({
     visualizationAvailable: z.boolean(),
     stagedPhotoUrl: z.string().nullable().optional(),
+    animationUrl: z.string().startsWith("/api/assets/").nullable().optional(),
     rotationPhotos: storefrontRotationPhotosSchema.optional(),
     updatedAt: z.string().datetime().optional(),
     storefrontCategory: storefrontCategorySchema.optional(),

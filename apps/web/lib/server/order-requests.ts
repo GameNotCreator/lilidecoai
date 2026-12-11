@@ -3,6 +3,7 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 import type { Db } from "mongodb";
 import { z } from "zod";
 import {
+  ORDER_DELIVERY_FEE_CENTS,
   orderRequestSchema,
   type CheckoutAvailability,
   type OrderReceipt,
@@ -43,6 +44,8 @@ export interface OrderRequestDocument {
     stockToConfirm: boolean;
   }[];
   subtotalCents: number | null;
+  deliveryFeeCents?: number;
+  totalCents?: number | null;
   currency: "TND";
   status: OrderRequestStatus;
   consentVersion: "2026-09-29";
@@ -51,6 +54,7 @@ export interface OrderRequestDocument {
   expiresAt: Date;
   notification: {
     status: "pending" | "sending" | "sent" | "failed";
+    templateVersion?: 1 | 2;
     firstAttemptAt?: Date;
     leaseUntil?: Date;
     providerId?: string;
@@ -128,12 +132,15 @@ export function quoteOrderItems(
         (sum, item) => sum + item.unitPriceCents! * item.quantity,
         0,
       );
-  if (subtotalCents !== null && !Number.isSafeInteger(subtotalCents))
+  const deliveryFeeCents = ORDER_DELIVERY_FEE_CENTS;
+  const totalCents =
+    subtotalCents === null ? null : subtotalCents + deliveryFeeCents;
+  if (totalCents !== null && !Number.isSafeInteger(totalCents))
     throw new OrderRequestError(
       "Cette sélection doit être confirmée par la boutique.",
       409,
     );
-  return { items, subtotalCents };
+  return { items, subtotalCents, deliveryFeeCents, totalCents };
 }
 
 function receipt(order: OrderRequestDocument): OrderReceipt {
@@ -183,13 +190,30 @@ export async function notifyOrderRequest(
         },
       ],
     },
-    {
-      $set: {
-        "notification.status": "sending",
-        "notification.leaseUntil": new Date(now.getTime() + 60_000),
-        "notification.firstAttemptAt": order.notification.firstAttemptAt ?? now,
+    [
+      {
+        $set: {
+          "notification.status": "sending",
+          "notification.leaseUntil": new Date(now.getTime() + 60_000),
+          "notification.firstAttemptAt": {
+            $ifNull: ["$notification.firstAttemptAt", now],
+          },
+          // An attempt created before versioning must replay the original payload.
+          "notification.templateVersion": {
+            $ifNull: [
+              "$notification.templateVersion",
+              {
+                $cond: [
+                  { $ifNull: ["$notification.firstAttemptAt", false] },
+                  1,
+                  2,
+                ],
+              },
+            ],
+          },
+        },
       },
-    },
+    ],
     { returnDocument: "after" },
   );
   if (!claimed) return;
@@ -352,6 +376,8 @@ export async function listOrderRequests(db: Db, organizationId: string) {
       customer,
       items,
       subtotalCents,
+      deliveryFeeCents,
+      totalCents,
       currency,
       status,
       createdAt,
@@ -363,6 +389,8 @@ export async function listOrderRequests(db: Db, organizationId: string) {
       customer,
       items,
       subtotalCents,
+      deliveryFeeCents,
+      totalCents,
       currency,
       status,
       createdAt: createdAt.toISOString(),

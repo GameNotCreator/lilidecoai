@@ -105,6 +105,14 @@ for (const width of [320, 375, 430]) {
     const heading = page.getByRole("heading", { level: 1, name: /L’art de choisir/ });
     await expect(heading).toContainText("ou de se l’offrir");
     await expect(page.getByText("Art · Artisanat · Design · Décoration", { exact: false })).toBeVisible();
+    await expect(page.locator(".store-hero-description")).toContainText(/Découvrez la sélection BY LiLi Déco\./);
+    const categories = page.getByRole("navigation", { name: "Parcourir les catégories" }).getByRole("link");
+    await comfortableTarget(categories.nth(0));
+    await comfortableTarget(categories.nth(1));
+    const firstCategory = (await categories.nth(0).boundingBox())!;
+    const secondCategory = (await categories.nth(1).boundingBox())!;
+    expect(firstCategory.y).toBe(secondCategory.y);
+    expect(firstCategory.width).toBeCloseTo(secondCategory.width);
     const hero = page.locator(".store-hero-visual img");
     await expect(hero).toHaveCount(1);
     await expect.poll(() => hero.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -141,16 +149,23 @@ for (const width of [320, 375, 430]) {
     await page.screenshot({ path: `artifacts/mobile-layout-2026-09-29/basket-${width}.png`, fullPage: true });
 
     await page.getByRole("link", { name: "Demander une commande" }).click();
-    await expect(page.getByRole("heading", { name: "Parlons de vos envies." })).toBeVisible();
+    const checkoutHeading = page.getByRole("heading", { name: "Demander une commande" });
+    const checkoutForm = page.getByRole("form", { name: "Vos coordonnées" });
+    await expect(checkoutHeading).toBeVisible();
+    await expect(checkoutForm).toBeVisible();
+    const headingBox = (await checkoutHeading.boundingBox())!;
+    const formBox = (await checkoutForm.boundingBox())!;
+    expect(headingBox.y + headingBox.height).toBeLessThan(formBox.y);
     await expect(page.getByRole("complementary", { name: "Récapitulatif de votre demande" })).toContainText(products[2]!.name);
     for (const input of await page.locator('input:not([type="checkbox"]):not([name="website"])').all()) {
       await comfortableTarget(input);
       expect(await input.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
     }
-    const phone = page.getByLabel("Téléphone", { exact: true });
+    await comfortableTarget(page.getByRole("textbox", { name: "Une précision ? (facultatif)", exact: true }));
+    const phone = page.getByRole("textbox", { name: "Téléphone", exact: true });
     await expect(phone).toHaveAttribute("type", "tel");
     if (await phone.isEnabled()) {
-      await page.getByLabel("Nom complet", { exact: true }).fill("Test mobile");
+      await page.getByRole("textbox", { name: "Nom et prénom", exact: true }).fill("Test mobile");
       await phone.fill("+216 22 000 000");
       await expect(phone).toBeFocused();
     }

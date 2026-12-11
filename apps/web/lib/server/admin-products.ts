@@ -271,35 +271,32 @@ export async function setProductStatus(
     throw new AdminProductError("Ajoutez une photo produit disponible avant de publier cette fiche.");
   }
   const archivedAt = resolved === "archived" ? new Date() : null;
-  const assetIds = imageAssetIds(product);
+  const assetIds = productAssetIds(product);
   const updatedAt = new Date();
   if (resolved === "archived") {
     const expiresAt = archiveExpiry();
     // Hide the bytes before hiding the catalogue row. If the following write
     // fails, images fail closed instead of remaining public after archiving.
     await syncProductAssetVisibility(db, product, resolved);
-    await c.products.updateOne(
+    const archived = await c.products.findOneAndUpdate(
       { id: product.id, organizationId: product.organizationId },
       {
         $set: { status: resolved, archivedAt, expiresAt, updatedAt },
       },
+      { returnDocument: "after" },
     );
+    if (!archived) throw new AdminProductError("Produit introuvable", 404);
     // Close catalogue admission before fencing preparations; a late worker
     // also checks this document inside its candidate-publication transaction.
     await retirePreparedProduct(db, product.organizationId, product.id, expiresAt);
-    if (assetIds.length) {
+    const archivedAssetIds = productAssetIds(archived);
+    if (archivedAssetIds.length) {
       await c.assets.updateMany(
-        { id: { $in: assetIds }, expiresAt: { $exists: false } },
-        { $set: { expiresAt } },
+        { id: { $in: archivedAssetIds }, expiresAt: { $exists: false } },
+        { $set: { expiresAt, visibility: "private" } },
       );
     }
-    return {
-      ...product,
-      status: resolved,
-      archivedAt,
-      expiresAt,
-      updatedAt,
-    };
+    return archived;
   }
   if (resolved !== "ready") {
     await syncProductAssetVisibility(db, product, resolved);
@@ -351,17 +348,13 @@ export function archiveExpiry(): Date {
   );
 }
 
-export function productImageAssetIds(product: ProductDocument): string[] {
-  return imageAssetIds(product);
-}
-
-/** Keep every image attached to a product aligned with its publication state. */
+/** Keep every asset attached to a product aligned with its publication state. */
 export async function syncProductAssetVisibility(
   db: Db,
   product: ProductDocument,
   status: ProductDocument["status"] = product.status,
 ): Promise<void> {
-  const assetIds = imageAssetIds(product);
+  const assetIds = productAssetIds(product);
   if (!assetIds.length) return;
   const access = storedProductAssetAccess({ ...product, status });
   if (access.ownerSessionId) {
@@ -385,7 +378,7 @@ export async function syncProductAssetVisibility(
   );
 }
 
-/** Copies everything but the images, which stay attached to the original. */
+/** Only the original keeps its media. */
 export async function duplicateProduct(
   db: Db,
   product: ProductDocument,
@@ -409,6 +402,7 @@ export async function duplicateProduct(
   delete copy.assetId;
   delete copy.cutoutAssetId;
   delete copy.stagedAssetId;
+  delete copy.animationAssetId;
   // The cutout measurements belong to a photo the copy does not have. Left
   // behind they would size and anchor the duplicate from an image it never
   // carried.
@@ -440,7 +434,7 @@ export async function persistProduct(
       $unset: { expiresAt: "" },
     },
   );
-  const assetIds = imageAssetIds(product);
+  const assetIds = productAssetIds(product);
   if (assetIds.length) {
     await syncProductAssetVisibility(db, {
       ...product,
@@ -460,11 +454,15 @@ export async function deleteProduct(
   product: ProductDocument,
 ): Promise<void> {
   const expiresAt = archiveExpiry();
-  await collections(db).products.updateOne({ id: product.id, organizationId: product.organizationId },
-    { $set: { status: "archived", archivedAt: new Date(), expiresAt, updatedAt: new Date() } });
-  await syncProductAssetVisibility(db, product, "archived");
+  const archived = await collections(db).products.findOneAndUpdate(
+    { id: product.id, organizationId: product.organizationId },
+    { $set: { status: "archived", archivedAt: new Date(), expiresAt, updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+  if (!archived) return;
+  await syncProductAssetVisibility(db, archived);
   await retirePreparedProduct(db, product.organizationId, product.id, expiresAt);
-  for (const assetId of imageAssetIds(product)) {
+  for (const assetId of productAssetIds(archived)) {
     await deleteAsset(db, assetId).catch((reason) => {
       console.error(`Asset ${assetId} non supprimé`, reason);
     });
@@ -539,6 +537,7 @@ export function adminProductResponse(product: ProductDocument) {
     storefrontCategories: product.storefrontCategories ??
       (product.storefrontCategory ? [product.storefrontCategory] : []),
     stagedPhotoUrl: assetUrl(product.stagedAssetId),
+    animationUrl: assetUrl(product.animationAssetId),
     planarTexture: currentPlanarTexture(product),
     organizationId: product.organizationId,
     lightingSource: String(product.lightingProfile?.source ?? "front"),
@@ -807,11 +806,12 @@ function toVariant(
   };
 }
 
-function imageAssetIds(product: ProductDocument): string[] {
+export function productAssetIds(product: ProductDocument): string[] {
   const ids = new Set<string>();
   if (product.assetId) ids.add(product.assetId);
   if (product.cutoutAssetId) ids.add(product.cutoutAssetId);
   if (product.stagedAssetId) ids.add(product.stagedAssetId);
+  if (product.animationAssetId) ids.add(product.animationAssetId);
   for (const view of product.views ?? []) ids.add(view.assetId);
   return [...ids];
 }

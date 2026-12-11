@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { orderStatusLabels, type OrderRequestStatus } from "@/lib/checkout";
+import {
+  formatDinarAmount,
+  orderStatusLabels,
+  type OrderRequestStatus,
+} from "@/lib/checkout";
 import { productPrice } from "@/lib/storefront";
 import type { listOrderRequests } from "@/lib/server/order-requests";
 
@@ -203,6 +207,22 @@ export function AdminOrderRequests() {
                   currency: "TND",
                 })}
               </p>
+              {order.deliveryFeeCents !== undefined && (
+                <>
+                  <p>
+                    Frais de livraison : {formatDinarAmount(order.deliveryFeeCents)}
+                  </p>
+                  <p className="font-semibold">
+                    Total indicatif avec livraison :{" "}
+                    {order.totalCents == null
+                      ? "À confirmer"
+                      : productPrice({
+                          priceCents: order.totalCents,
+                          currency: "TND",
+                        })}
+                  </p>
+                </>
+              )}
               <p className="mt-2 text-sm">
                 Livraison et modalités à confirmer.
               </p>

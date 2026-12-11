@@ -75,6 +75,7 @@ export function storefrontProductResponse(
     ...productResponse(product),
     collection: storefrontCollectionLabel(product, collectionOptions),
     stagedPhotoUrl: assetUrl(product.stagedAssetId),
+    animationUrl: assetUrl(product.animationAssetId),
     rotationPhotos: rotationPhotos(product),
     storefrontCategory: category,
     storefrontCategories: categoryIds,

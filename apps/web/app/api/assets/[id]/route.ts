@@ -33,7 +33,7 @@ async function backOfficeTenant(db: Db, request: Request): Promise<Tenant[]> {
 }
 
 /**
- * Serves one stored image.
+ * Serves one stored media asset.
  *
  * Readability comes from the asset itself — published catalogue, one visitor
  * session's upload, or the merchant organization — and is decided in
@@ -49,8 +49,28 @@ export async function GET(
 ): Promise<Response> {
   const { id } = await params;
   const db = await database();
-  const asset = await collections(db).assets.findOne({ id });
-  if (!asset) return new Response("Not found", { status: 404 });
+  const { assets, products } = collections(db);
+  const stored = await assets.findOne({ id });
+  if (!stored) return new Response("Not found", { status: 404 });
+
+  // An upload and an archive or replacement can overlap. Public media must
+  // still belong to the current published gallery, even if its flag is stale.
+  let asset = stored;
+  if (
+    stored.visibility === "published" &&
+    stored.kind === "product_view" &&
+    stored.contentType === "image/gif"
+  ) {
+    const owner = await products.findOne(
+      {
+        organizationId: stored.organizationId,
+        status: "ready",
+        $or: [{ stagedAssetId: id }, { animationAssetId: id }],
+      },
+      { projection: { _id: 1 } },
+    );
+    if (!owner) asset = { ...stored, visibility: "private" };
+  }
 
   // A browser sends every cookie it holds, so one request can carry a merchant
   // account and a guest session at once. The image is served if ANY of those

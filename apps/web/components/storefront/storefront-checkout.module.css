@@ -1,0 +1,264 @@
+.page:global(.store-page) {
+  --checkout-green: #17443f;
+  --checkout-ink: #202b28;
+  --checkout-muted: #555e5a;
+  --checkout-border: #dfddd5;
+  background: #f7f6f2;
+  color: var(--checkout-ink);
+  padding-block: 20px 56px;
+}
+
+.shell:global(.store-shell) {
+  max-width: 1080px;
+}
+
+.back:global(.store-back) {
+  color: var(--checkout-green);
+  margin-bottom: 10px;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.layout {
+  display: grid;
+  align-items: start;
+  gap: 14px;
+}
+
+.intro,
+.panel {
+  min-width: 0;
+  padding: 20px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.intro {
+  background: var(--checkout-green);
+  color: #fffefa;
+}
+
+.intro :global(.store-kicker) {
+  color: #e4cb99;
+  margin-bottom: 10px;
+}
+
+.page .intro h1,
+.page .panel h2 {
+  font-family: var(--font-serif), Georgia, serif;
+  letter-spacing: -0.025em;
+  text-wrap: wrap;
+}
+
+.page .intro h1 {
+  font-size: clamp(31px, 5vw, 44px);
+  font-weight: 400;
+}
+
+.intro p:last-of-type {
+  max-width: 36ch;
+  margin-top: 10px;
+  color: #edf4f0;
+  line-height: 1.55;
+}
+
+.image {
+  display: none;
+}
+
+.panel {
+  background: #fffefa;
+  border: 1px solid var(--checkout-border);
+}
+
+.page .panel h2 {
+  font-size: clamp(27px, 3vw, 34px);
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--checkout-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.notice,
+.summary {
+  padding: 14px;
+  border: 1px solid var(--checkout-border);
+  border-radius: 8px;
+  background: #f7f6f2;
+}
+
+.notice {
+  margin-top: 16px;
+}
+
+.fieldset,
+.fields {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+
+.fieldset {
+  margin-top: 18px;
+}
+
+.fields label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 650;
+  font-size: 0.9375rem;
+}
+
+.fields :is(input, textarea) {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #aaafa8;
+  border-radius: 6px;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.fields textarea {
+  resize: vertical;
+}
+
+.fields :is(input, textarea)::placeholder {
+  color: #636a65;
+}
+
+.fields :is(input, textarea):disabled {
+  background: #f4f3ef;
+}
+
+.fieldset :is(input, textarea)[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+.fieldError {
+  color: var(--color-error);
+  margin-top: 6px;
+  font-size: 0.875rem;
+}
+
+.summary h3 {
+  font-weight: 650;
+}
+
+.summaryRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.summaryRow > :last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.items {
+  margin-block: 8px 10px;
+}
+
+.items li {
+  border-bottom: 1px solid var(--checkout-border);
+  padding-block: 7px;
+}
+
+.totals {
+  display: grid;
+  gap: 5px;
+}
+
+.total {
+  margin-top: 3px;
+  font-weight: 650;
+  color: var(--checkout-green);
+}
+
+.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-block: 4px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.consent input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--checkout-green);
+}
+
+.consent a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  color: #fffefa;
+  background: var(--checkout-green);
+  font-weight: 650;
+}
+
+.submit:hover:not(:disabled) {
+  background: #0e3531;
+}
+
+.submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (min-width: 800px) {
+  .page:global(.store-page) {
+    padding-block: 28px 72px;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
+    gap: 24px;
+  }
+
+  .intro,
+  .panel {
+    padding: clamp(24px, 3vw, 34px);
+  }
+
+  .page .intro h1 {
+    font-size: clamp(38px, 4.1vw, 56px);
+  }
+
+  .image {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 36px;
+    border-radius: 6px;
+  }
+
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fullField {
+    grid-column: 1 / -1;
+  }
+}

@@ -21,6 +21,11 @@ vi.mock("../lib/server/assets", () => ({
   ApiInputError: class extends Error {},
 }));
 vi.mock("@/lib/server/assets", async () => import("../lib/server/assets"));
+vi.mock("@/lib/product-media", async () => import("../lib/product-media"));
+vi.mock(
+  "@/lib/server/product-media",
+  async () => import("../lib/server/product-media"),
+);
 vi.mock(
   "@/lib/server/admin-products",
   async () => import("../lib/server/admin-products"),

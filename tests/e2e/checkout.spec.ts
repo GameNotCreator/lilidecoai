@@ -56,12 +56,23 @@ test("checkout validates, preserves a retry key, confirms without sending email 
     { id: productId },
   );
   await page.goto("/checkout");
-  await expect(
-    page.getByRole("heading", { name: "Parlons de vos envies." }),
-  ).toBeVisible();
+  const heading = page.getByRole("heading", { name: "Demander une commande" });
+  await expect(heading).toBeVisible();
   await expect(
     page.getByText("Grenade céramique", { exact: true }),
   ).toBeVisible();
+  const summary = page.getByRole("complementary", {
+    name: "Récapitulatif de votre demande",
+  });
+  await expect(summary.getByText("Frais de livraison")).toBeVisible();
+  await expect(summary.getByText(/^10\s+DT$/)).toBeVisible();
+  await expect(summary.getByText(/^240,000\s+TND$/)).toBeVisible();
+  const form = page.getByRole("form", { name: "Vos coordonnées" });
+  if (page.viewportSize()!.width >= 800) {
+    const headingBox = (await heading.boundingBox())!;
+    const formBox = (await form.boundingBox())!;
+    expect(headingBox.x + headingBox.width).toBeLessThan(formBox.x);
+  }
   const submit = page.getByRole("button", { name: "Transmettre ma demande" });
   await expect(submit).toBeEnabled();
   await submit.click();
@@ -71,11 +82,15 @@ test("checkout validates, preserves a retry key, confirms without sending email 
     "true",
   );
   expect(payloads).toHaveLength(0);
+  const fullName = page.getByRole("textbox", {
+    name: "Nom et prénom",
+    exact: true,
+  });
+  await fullName.fill("Client test navigateur");
   await page
-    .getByLabel("Nom complet", { exact: true })
-    .fill("Client test navigateur");
-  await page.getByLabel("Téléphone", { exact: true }).fill("+216 22 000 099");
-  await page.getByLabel("Ville", { exact: true }).fill("Tunis");
+    .getByRole("textbox", { name: "Téléphone", exact: true })
+    .fill("+216 22 000 099");
+  await page.getByRole("textbox", { name: "Ville", exact: true }).fill("Tunis");
   await page
     .getByLabel("Email (facultatif)", { exact: true })
     .fill("browser-test@example.test");
@@ -84,9 +99,7 @@ test("checkout validates, preserves a retry key, confirms without sending email 
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "connexion a été interrompue",
   );
-  await expect(page.getByLabel("Nom complet", { exact: true })).toHaveValue(
-    "Client test navigateur",
-  );
+  await expect(fullName).toHaveValue("Client test navigateur");
   await submit.click();
   await expect(
     page.getByRole("heading", { name: "Votre demande est enregistrée." }),
@@ -95,6 +108,7 @@ test("checkout validates, preserves a retry key, confirms without sending email 
   expect(payloads).toHaveLength(2);
   expect(payloads[0]!.idempotencyKey).toBe(payloads[1]!.idempotencyKey);
   expect(payloads[0]).not.toHaveProperty("subtotalCents");
+  expect(payloads[0]).not.toHaveProperty("deliveryFeeCents");
   expect(payloads[0]!.items).toEqual([{ productId, quantity: 2 }]);
   expect(page.url()).toMatch(/\/checkout$/);
   const storage = await page.evaluate(() =>

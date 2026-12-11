@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ExternalLink,
   EyeOff,
+  Film,
   ImagePlus,
   LoaderCircle,
   Plus,
@@ -29,6 +30,7 @@ import {
 } from "@/lib/admin-client";
 import { prepareImageForUpload } from "@/lib/client-image";
 import { plainProductDescription } from "@/lib/product-description";
+import { PRODUCT_MEDIA_MAX_BYTES } from "@/lib/product-media";
 import { safeStorefrontUrl } from "@/lib/storefront";
 import {
   defaultStorefrontCategories,
@@ -37,6 +39,7 @@ import {
 import { PlanarTextureEditor } from "./planar-texture-editor";
 import { PreparedViewsPanel } from "./prepared-views-panel";
 import { ProductDescriptionField } from "./product-description-field";
+import mediaStyles from "./admin-product-media.module.css";
 
 interface VariantRow {
   key: string;
@@ -127,15 +130,30 @@ const dimensionHints: Record<string, string> = {
   other: "Renseignez les mesures au point le plus large.",
 };
 
-const viewOrder = [
+const photoViews = [
   "front",
   "three_quarter",
   "side",
   "back",
   "top",
   "detail",
-  "staged",
 ] as const;
+const storefrontMedia = ["staged", "animation"] as const;
+type EditableView =
+  | (typeof photoViews)[number]
+  | (typeof storefrontMedia)[number];
+const photoFormats = "image/png,image/jpeg,image/webp";
+const gifFormats = "image/gif,.gif";
+
+const fileFormats: Partial<Record<EditableView, string>> = {
+  staged: `${photoFormats},${gifFormats}`,
+  animation: gifFormats,
+};
+const uploadNotices: Partial<Record<EditableView, string>> = {
+  front: "Photo de face remplacée. Vous pouvez publier la fiche ; préparez la nouvelle photo pour la visualisation.",
+  staged: "Mise en scène ajoutée.",
+  animation: "Animation GIF ajoutée.",
+};
 
 export function AdminProductForm({
   productId,
@@ -338,29 +356,42 @@ export function AdminProductForm({
     });
   }
 
-  async function uploadView(type: string, file: File) {
+  async function uploadView(type: EditableView, file: File) {
     if (!product) return;
     await run(`view:${type}`, async () => {
-      const prepared = await prepareImageForUpload(file);
+      const isGif = file.type === "image/gif" || /\.gif$/i.test(file.name);
+      if (type === "animation" && !isGif) {
+        throw new Error("Choisissez un fichier GIF.");
+      }
       const upload = new FormData();
-      upload.set("file", prepared);
+      if (isGif && (type === "staged" || type === "animation")) {
+        if (!file.size) throw new Error("Le fichier est vide.");
+        if (file.size > PRODUCT_MEDIA_MAX_BYTES) {
+          throw new Error(
+            `Le fichier dépasse la limite de ${PRODUCT_MEDIA_MAX_BYTES / 1_000_000} Mo.`,
+          );
+        }
+        upload.set(
+          "file",
+          file.type === "image/gif"
+            ? file
+            : new Blob([file], { type: "image/gif" }),
+          file.name,
+        );
+      } else {
+        upload.set("file", await prepareImageForUpload(file));
+      }
       upload.set("viewType", type);
       const updated = await adminApi<AdminProduct>(
         `/products/${product.id}/views`,
         { method: "POST", body: upload },
       );
       setProduct(updated);
-      setNotice(
-        type === "front"
-          ? "Photo de face remplacée. Vous pouvez publier la fiche ; préparez la nouvelle photo pour la visualisation."
-          : type === "staged"
-            ? "Photo de mise en scène ajoutée."
-            : "Vue ajoutée.",
-      );
+      setNotice(uploadNotices[type] ?? "Vue ajoutée.");
     });
   }
 
-  async function removeView(type: string) {
+  async function removeView(type: EditableView) {
     if (!product) return;
     await run(`view-delete:${type}`, async () => {
       const updated = await adminApi<AdminProduct>(
@@ -433,6 +464,10 @@ export function AdminProductForm({
   }
 
   const viewsByType = new Map((product?.views ?? []).map((v) => [v.type, v]));
+  const mediaUrls = {
+    staged: safeStorefrontUrl(product?.stagedPhotoUrl),
+    animation: safeStorefrontUrl(product?.animationUrl),
+  };
   const collections = taxonomy.collections.filter(
     ({ id, archived }) => !archived || id === form.storefrontCollectionId,
   );
@@ -444,6 +479,59 @@ export function AdminProductForm({
     preparation?.status ??
     (product?.assetUrl ? "not-prepared" : "missing-photo");
   const preparing = busy === "prepare" || preparationStatus === "preparing";
+  const mediaDisabled = Boolean(busy) || preparing;
+
+  function renderView(type: EditableView, url?: string | null) {
+    const label = viewLabels[type];
+    const animation = type === "animation";
+    const Icon = animation ? Film : ImagePlus;
+    return (
+      <div className="bo-view" key={type}>
+        <label
+          className={`bo-view-slot ${mediaStyles.slot}`}
+          title={`${url ? "Remplacer" : "Ajouter"} · ${label}`}
+        >
+          {url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={url} alt={label} />
+          ) : (
+            <Icon size={18} aria-hidden="true" />
+          )}
+          <input
+            type="file"
+            accept={fileFormats[type] ?? photoFormats}
+            aria-label={animation ? label : `Vue ${label}`}
+            disabled={mediaDisabled}
+            onChange={(event) => {
+              const selected = event.currentTarget.files?.[0];
+              if (selected) void uploadView(type, selected);
+              event.currentTarget.value = "";
+            }}
+          />
+        </label>
+        <div className="bo-view-meta">
+          <strong>{label}</strong>
+          {busy === `view:${type}` || busy === `view-delete:${type}` ? (
+            <small role="status">
+              {busy === `view:${type}` ? "Envoi…" : "Suppression…"}
+            </small>
+          ) : url ? (
+            <button
+              type="button"
+              className="bo-link-danger"
+              aria-label={`Retirer · ${label}`}
+              disabled={mediaDisabled}
+              onClick={() => void removeView(type)}
+            >
+              Retirer
+            </button>
+          ) : (
+            <small>Vide</small>
+          )}
+        </div>
+      </div>
+    );
+  }
   const unsavedChanges = Boolean(
     product && JSON.stringify(form) !== JSON.stringify(toForm(product)),
   );
@@ -1109,10 +1197,10 @@ export function AdminProductForm({
           <section className="bo-panel">
             <div className="bo-panel-head">
               <div>
-                <h2>Photos</h2>
+                <h2>Photos et médias</h2>
                 <p>
-                  Une photo principale suffit pour publier, sur fond blanc ou en
-                  mise en scène. Renseignez les six angles pour activer la vue interactive en boutique.
+                  Une photo principale suffit pour publier. Renseignez les six
+                  angles pour activer la vue interactive en boutique.
                 </p>
               </div>
             </div>
@@ -1146,7 +1234,7 @@ export function AdminProductForm({
                 )}
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/webp"
+                  accept={photoFormats}
                   onChange={(event) => {
                     const selected = event.target.files?.[0] ?? null;
                     setFrontFile(selected);
@@ -1159,53 +1247,22 @@ export function AdminProductForm({
             )}
 
             {editing && (
-              <div className="bo-views">
-                {viewOrder.map((type) => {
-                  const url = type === "staged"
-                    ? product?.stagedPhotoUrl
-                    : viewsByType.get(type)?.url;
-                  return (
-                    <div className="bo-view" key={type}>
-                      <label className="bo-view-slot">
-                        {url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={url} alt={viewLabels[type]} />
-                        ) : (
-                          <ImagePlus size={18} />
-                        )}
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          aria-label={`Vue ${viewLabels[type]}`}
-                          disabled={Boolean(busy) || preparing}
-                          onChange={(event) => {
-                            const selected = event.target.files?.[0];
-                            if (selected) void uploadView(type, selected);
-                            event.target.value = "";
-                          }}
-                        />
-                      </label>
-                      <div className="bo-view-meta">
-                        <strong>{viewLabels[type]}</strong>
-                        {busy === `view:${type}` ? (
-                          <small>Envoi…</small>
-                        ) : url ? (
-                          <button
-                            type="button"
-                            className="bo-link-danger"
-                            disabled={Boolean(busy) || preparing}
-                            onClick={() => void removeView(type)}
-                          >
-                            Retirer
-                          </button>
-                        ) : (
-                          <small>Vide</small>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <>
+                <div className="bo-views">
+                  {photoViews.map((type) =>
+                    renderView(type, viewsByType.get(type)?.url),
+                  )}
+                </div>
+                <div
+                  className={mediaStyles.grid}
+                  role="group"
+                  aria-label="Mise en scène et animation"
+                >
+                  {storefrontMedia.map((type) =>
+                    renderView(type, mediaUrls[type]),
+                  )}
+                </div>
+              </>
             )}
 
             {editing && (

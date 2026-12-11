@@ -16,7 +16,7 @@ vi.mock("../lib/server/assets", () => ({
 
 import {
   archiveExpiry,
-  productImageAssetIds,
+  productAssetIds,
   setProductStatus,
   deleteProduct,
 } from "../lib/server/admin-products";
@@ -39,6 +39,8 @@ const product = {
   status: "ready",
   assetId: "a-main",
   cutoutAssetId: "a-cutout",
+  stagedAssetId: "a-staged",
+  animationAssetId: "a-animation",
   views: [
     { id: "v1", assetId: "a-main", type: "front" },
     { id: "v2", assetId: "a-side", type: "side" },
@@ -53,18 +55,20 @@ beforeEach(() => {
   const stores = { assets, prepared_product_views: preparedViews, prepared_view_tasks: preparedTasks };
   db = { collection: (name: keyof typeof stores) => stores[name] } as unknown as Db;
   products.rows.push({ ...product });
-  for (const id of ["a-main", "a-cutout", "a-side"]) {
+  for (const id of productAssetIds(product)) {
     assets.rows.push({ id, organizationId: "org", kind: "product" });
   }
   mocks.collections.mockReturnValue({ products, assets });
 });
 
 describe("archived product retention", () => {
-  it("collects every image the product owns, without duplicates", () => {
-    expect(productImageAssetIds(product).sort()).toEqual([
+  it("collects every media asset the product owns, without duplicates", () => {
+    expect(productAssetIds(product).sort()).toEqual([
+      "a-animation",
       "a-cutout",
       "a-main",
       "a-side",
+      "a-staged",
     ]);
   });
 
@@ -93,6 +97,24 @@ describe("archived product retention", () => {
     expect(restored.expiresAt).toBeUndefined();
     expect(products.rows[0]!.expiresAt).toBeUndefined();
     expect(assets.rows.every((row) => row.expiresAt === undefined)).toBe(true);
+  });
+
+  it("archives the gallery media attached after reading the product", async () => {
+    products.rows[0]!.animationAssetId = "a-replacement";
+    assets.rows.push({
+      id: "a-replacement",
+      organizationId: "org",
+      kind: "product_view",
+      visibility: "published",
+    });
+
+    const archived = await setProductStatus(db, product, "archived");
+
+    expect(archived.animationAssetId).toBe("a-replacement");
+    expect(await assets.findOne({ id: "a-replacement" })).toMatchObject({
+      visibility: "private",
+      expiresAt: archived.expiresAt,
+    });
   });
 
   it("never re-stamps an expiry an image already carries", async () => {

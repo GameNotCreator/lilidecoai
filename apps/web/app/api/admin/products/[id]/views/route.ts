@@ -1,9 +1,11 @@
 import type { Db, Filter } from "mongodb";
 import { z } from "zod";
 
+import { PRODUCT_MEDIA_MAX_BYTES } from "@/lib/product-media";
 import {
   AdminProductError,
   adminProductResponse,
+  archiveExpiry,
   findProduct,
   syncProductAssetVisibility,
 } from "@/lib/server/admin-products";
@@ -14,8 +16,9 @@ import {
   storeUploadedPhoto,
 } from "@/lib/server/assets";
 import { collections } from "@/lib/server/mongodb";
+import { storeUploadedProductGif } from "@/lib/server/product-media";
 import { productAssetVisibility } from "@/lib/server/product-visibility";
-import type { ProductDocument } from "@/lib/server/types";
+import type { AssetDocument, ProductDocument } from "@/lib/server/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -31,7 +34,20 @@ const viewTypeSchema = z.enum([
   "back",
   "detail",
   "staged",
+  "animation",
 ]);
+
+type ViewType = z.infer<typeof viewTypeSchema>;
+const galleryAssetFields = {
+  staged: "stagedAssetId",
+  animation: "animationAssetId",
+} as const;
+type GalleryView = keyof typeof galleryAssetFields;
+type GalleryAssetField = (typeof galleryAssetFields)[GalleryView];
+
+function isGalleryView(viewType: ViewType): viewType is GalleryView {
+  return Object.hasOwn(galleryAssetFields, viewType);
+}
 
 /** Include the full view inventory: two uploads may finish in the same millisecond. */
 function mutationFilter(product: ProductDocument): Filter<ProductDocument> {
@@ -43,6 +59,7 @@ function mutationFilter(product: ProductDocument): Filter<ProductDocument> {
     assetId: product.assetId ?? { $exists: false },
     cutoutAssetId: product.cutoutAssetId ?? { $exists: false },
     stagedAssetId: product.stagedAssetId ?? { $exists: false },
+    animationAssetId: product.animationAssetId ?? { $exists: false },
     views: product.views ? { $eq: product.views } : { $exists: false },
     productPreparation: product.productPreparation
       ? { $eq: product.productPreparation }
@@ -54,23 +71,27 @@ function nextUpdatedAt(product: ProductDocument): Date {
   return new Date(Math.max(Date.now(), product.updatedAt.getTime() + 1));
 }
 
-/** Retired source bytes remain available to immutable, already admitted renders. */
+/** Retired source photos may still be required by an already admitted render. */
 async function retireAssets(
   db: Db,
   organizationId: string,
   ids: Array<string | undefined>,
+  galleryOnly: boolean,
 ) {
   const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
   if (unique.length)
     await collections(db).assets.updateMany(
       { organizationId, id: { $in: unique } },
-      { $set: { visibility: "private" } },
+      {
+        $set: { visibility: "private" },
+        ...(galleryOnly ? { $min: { expiresAt: archiveExpiry() } } : {}),
+      },
     );
 }
 
 function changedProduct(): AdminProductError {
   return new AdminProductError(
-    "La fiche a changé pendant la modification des photos. Rechargez-la puis réessayez.",
+    "La fiche a changé pendant la modification des médias. Rechargez-la puis réessayez.",
     409,
   );
 }
@@ -88,41 +109,63 @@ export async function POST(
     const product = await findProduct(db, organization.id, id);
     if (product.status === "archived")
       throw new AdminProductError(
-        "Restaurez le produit avant de modifier ses photos.",
+        "Restaurez le produit avant de modifier ses médias.",
         409,
       );
 
-    const input = Buffer.from(await file.arrayBuffer());
-    const { asset, width, height } = await storeUploadedPhoto(db, {
+    const gif =
+      viewType === "animation" ||
+      (viewType === "staged" &&
+        (file.type === "image/gif" ||
+          file.name.toLowerCase().endsWith(".gif")));
+    if (gif && file.size > PRODUCT_MEDIA_MAX_BYTES) {
+      throw new ApiInputError(
+        `Le GIF dépasse la limite de ${PRODUCT_MEDIA_MAX_BYTES / 1_000_000} Mo.`,
+      );
+    }
+    const source = {
       organizationId: organization.id,
-      kind: viewType === "front" ? "product" : "product_view",
       visibility: productAssetVisibility({ ...product, status: "processing" }),
-      // A temporary product's images must not outlive it: the public routes
-      // already inherit this, and the purge only ever reads `expiresAt`.
+      buffer: Buffer.from(await file.arrayBuffer()),
       ...(product.expiresAt ? { expiresAt: product.expiresAt } : {}),
-      buffer: input,
-      contentType: file.type,
-    });
-
-    const currentViews = product.views ?? [];
-    const previous = currentViews.find((view) => view.type === viewType);
-    // The storefront photo is displayed to shoppers independently of render references.
-    const photoUpdate = viewType === "staged"
-      ? { stagedAssetId: asset.id }
-      : {
-          views: [
-            ...currentViews.filter((view) => view.type !== viewType),
-            {
-              id: previous?.id ?? crypto.randomUUID(),
-              assetId: asset.id,
-              type: viewType,
-              widthPx: width,
-              heightPx: height,
-              validationStatus: "valid" as const,
-              createdAt: previous?.createdAt ?? new Date(),
-            },
-          ],
-        };
+    };
+    let asset: AssetDocument;
+    let mediaUpdate: Pick<ProductDocument, GalleryAssetField | "views">;
+    let previousAssetId: string | undefined;
+    if (isGalleryView(viewType)) {
+      const field = galleryAssetFields[viewType];
+      const input = { ...source, kind: "product_view" as const };
+      asset = gif
+        ? await storeUploadedProductGif(db, input)
+        : (await storeUploadedPhoto(db, { ...input, contentType: file.type }))
+            .asset;
+      mediaUpdate = { [field]: asset.id };
+      previousAssetId = product[field];
+    } else {
+      const photo = await storeUploadedPhoto(db, {
+        ...source,
+        kind: viewType === "front" ? "product" : "product_view",
+        contentType: file.type,
+      });
+      asset = photo.asset;
+      const currentViews = product.views ?? [];
+      const previous = currentViews.find((view) => view.type === viewType);
+      previousAssetId = previous?.assetId;
+      mediaUpdate = {
+        views: [
+          ...currentViews.filter((view) => view.type !== viewType),
+          {
+            id: previous?.id ?? crypto.randomUUID(),
+            assetId: asset.id,
+            type: viewType,
+            widthPx: photo.width,
+            heightPx: photo.height,
+            validationStatus: "valid",
+            createdAt: previous?.createdAt ?? new Date(),
+          },
+        ],
+      };
+    }
     let discardUpload = false;
     try {
       const updatedAt = nextUpdatedAt(product);
@@ -130,7 +173,7 @@ export async function POST(
         mutationFilter(product),
         {
           $set: {
-            ...photoUpdate,
+            ...mediaUpdate,
             updatedAt,
             ...(viewType === "front"
               ? { assetId: asset.id, status: "processing" as const }
@@ -156,12 +199,17 @@ export async function POST(
         discardUpload = true;
         throw changedProduct();
       }
-      await retireAssets(db, organization.id, [
-        viewType === "staged" ? product.stagedAssetId : previous?.assetId,
-        ...(viewType === "front"
-          ? [product.assetId, product.cutoutAssetId]
-          : []),
-      ]);
+      await retireAssets(
+        db,
+        organization.id,
+        [
+          previousAssetId,
+          ...(viewType === "front"
+            ? [product.assetId, product.cutoutAssetId]
+            : []),
+        ],
+        viewType === "animation",
+      );
       const updated = await findProduct(db, organization.id, id);
       await syncProductAssetVisibility(db, updated);
       return Response.json(adminProductResponse(updated), { status: 201 });
@@ -186,11 +234,14 @@ export async function DELETE(
     const product = await findProduct(db, organization.id, id);
     if (product.status === "archived")
       throw new AdminProductError(
-        "Restaurez le produit avant de modifier ses photos.",
+        "Restaurez le produit avant de modifier ses médias.",
         409,
       );
+    const galleryField = isGalleryView(viewType)
+      ? galleryAssetFields[viewType]
+      : undefined;
     const view = (product.views ?? []).find((item) => item.type === viewType);
-    const assetId = viewType === "staged" ? product.stagedAssetId : view?.assetId;
+    const assetId = galleryField ? product[galleryField] : view?.assetId;
     if (!assetId) throw new AdminProductError("Cette vue n’existe pas", 404);
 
     const views = (product.views ?? []).filter(
@@ -200,31 +251,38 @@ export async function DELETE(
       mutationFilter(product),
       {
         $set: {
-          ...(viewType === "staged" ? {} : { views }),
+          ...(galleryField ? {} : { views }),
           updatedAt: nextUpdatedAt(product),
           ...(viewType === "front" ? { status: "draft" as const } : {}),
         },
         // The measurements describe an image that no longer exists.
-        ...(viewType === "staged"
-          ? { $unset: { stagedAssetId: "" } }
+        ...(galleryField
+          ? { $unset: { [galleryField]: "" } }
           : viewType === "front"
-          ? {
-              $unset: {
-                assetId: "",
-                cutoutAssetId: "",
-                cutout: "",
-                productPreparation: "",
-                spatialPreparation: "",
-              },
-            }
-          : {}),
+            ? {
+                $unset: {
+                  assetId: "",
+                  cutoutAssetId: "",
+                  cutout: "",
+                  productPreparation: "",
+                  spatialPreparation: "",
+                },
+              }
+            : {}),
       },
     );
     if (!result.matchedCount) throw changedProduct();
-    await retireAssets(db, organization.id, [
-      assetId,
-      ...(viewType === "front" ? [product.assetId, product.cutoutAssetId] : []),
-    ]);
+    await retireAssets(
+      db,
+      organization.id,
+      [
+        assetId,
+        ...(viewType === "front"
+          ? [product.assetId, product.cutoutAssetId]
+          : []),
+      ],
+      viewType === "animation",
+    );
     const updated = await findProduct(db, organization.id, id);
     await syncProductAssetVisibility(db, updated);
     return Response.json(adminProductResponse(updated));

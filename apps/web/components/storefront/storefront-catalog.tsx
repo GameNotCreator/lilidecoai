@@ -1,5 +1,4 @@
 "use client";
-import dynamic from "next/dynamic";
 import Link, { useLinkStatus } from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -8,7 +7,6 @@ import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNo
 import {
   ArrowDown,
   ArrowRight,
-  Box,
   Check,
   ImageIcon,
   Plus,
@@ -41,40 +39,41 @@ import { measurementProductCategory } from "@/lib/storefront-measurement";
 import { VisualizationLink } from "./visualization-link";
 import { StorefrontPagination } from "./storefront-pagination";
 
-const ProductModelViewer = dynamic(
-  () => import("./product-model-viewer").then(({ ProductModelViewer }) => ProductModelViewer),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="store-product-image">
-        <span className="store-image-placeholder" role="status">Chargement de la vue 3D…</span>
-      </div>
-    ),
-  },
-);
-
 const GIGGI_PRODUCT_ID = "4ddac0ec-47be-42f5-929d-4039252d6d33";
-const GIGGI_MODEL_SRC = "/3d/giggi-tortue-3d.glb";
+type GalleryImageMode = "photo" | "staged" | "animation";
 
 export function ProductImage({
   product,
   className = "",
   eager = false,
-  staged = false,
+  mode = "photo",
 }: {
-  product: Pick<StorefrontProduct, "name" | "assetUrl" | "cutoutUrl" | "stagedPhotoUrl">;
+  product: Pick<
+    StorefrontProduct,
+    "name" | "assetUrl" | "cutoutUrl" | "stagedPhotoUrl" | "animationUrl"
+  >;
   className?: string;
   eager?: boolean;
-  staged?: boolean;
+  mode?: GalleryImageMode;
 }) {
-  const stagedSrc = staged ? safeStorefrontUrl(product.stagedPhotoUrl) : undefined;
+  const animation = mode === "animation";
+  const stagedSrc =
+    mode === "staged" ? safeStorefrontUrl(product.stagedPhotoUrl) : undefined;
   const [loadedSrc, setLoadedSrc] = useState<string>();
   const [failedSources, setFailedSources] = useState<string[]>([]);
-  const src = [
-    stagedSrc,
-    safeStorefrontUrl(product.assetUrl),
-    safeStorefrontUrl(product.cutoutUrl),
-  ].find((url) => url && !failedSources.includes(url));
+  const sources = animation
+    ? [safeStorefrontUrl(product.animationUrl)]
+    : [
+        stagedSrc,
+        safeStorefrontUrl(product.assetUrl),
+        safeStorefrontUrl(product.cutoutUrl),
+      ];
+  const src = sources.find((url) => url && !failedSources.includes(url));
+  const alt = animation
+    ? `Animation de ${product.name}`
+    : src === stagedSrc
+      ? `${product.name} en mise en scène`
+      : product.name;
   function fail() {
     if (src) {
       setFailedSources((urls) => (urls.includes(src) ? urls : [...urls, src]));
@@ -98,7 +97,7 @@ export function ProductImage({
           key={src}
           ref={readImageState}
           src={src}
-          alt={src === stagedSrc ? `${product.name} en mise en scène` : product.name}
+          alt={alt}
           loading={eager ? "eager" : "lazy"}
           width={800}
           height={800}
@@ -109,7 +108,7 @@ export function ProductImage({
       ) : (
         <span className="store-image-placeholder">
           <ImageIcon size={30} aria-hidden="true" />
-          <span>Photo à venir</span>
+          <span>{animation ? "Animation indisponible" : "Photo à venir"}</span>
         </span>
       )}
     </span>
@@ -125,55 +124,62 @@ export function ProductGallery({
   eager?: boolean;
   showStagedFirst?: boolean;
 }) {
-  const [mode, setMode] = useState<"photo" | "staged" | "rotation" | "model">(showStagedFirst ? "staged" : "photo");
+  const [mode, setMode] = useState<GalleryImageMode | "rotation">(
+    showStagedFirst ? "staged" : "photo",
+  );
   const hasStaged = Boolean(safeStorefrontUrl(product.stagedPhotoUrl));
-  const hasModel = product.id === GIGGI_PRODUCT_ID;
-  const photos = hasModel ? undefined : product.rotationPhotos;
-  if (!hasStaged && !photos && !hasModel)
+  const hasAnimation = Boolean(safeStorefrontUrl(product.animationUrl));
+  const photos = product.id === GIGGI_PRODUCT_ID ? undefined : product.rotationPhotos;
+  if (!hasStaged && !photos && !hasAnimation)
     return <ProductImage product={product} eager={eager} />;
 
-  const staged = hasStaged && mode === "staged";
-  const rotating = Boolean(photos) && mode === "rotation";
-  const showingModel = hasModel && mode === "model";
-  const controlsFirst = Boolean(photos) || hasModel;
+  const imageMode =
+    hasStaged && mode === "staged"
+      ? "staged"
+      : hasAnimation && mode === "animation"
+        ? "animation"
+        : "photo";
+  const activeRotation = mode === "rotation" ? photos : undefined;
+  const controlsFirst = Boolean(photos) || hasAnimation;
   const controls = (
-    <div className="store-gallery-controls" role="group" aria-label={hasModel ? "Vues de l’article" : "Photos de l’article"}>
-      <button type="button" aria-pressed={!staged && !rotating && !showingModel} onClick={() => setMode("photo")}>
+    <div
+      className="store-gallery-controls"
+      data-staged={hasStaged || undefined}
+      role="group"
+      aria-label={hasAnimation ? "Vues de l’article" : "Photos de l’article"}
+    >
+      <button
+        type="button"
+        aria-pressed={imageMode === "photo" && !activeRotation}
+        onClick={() => setMode("photo")}
+      >
         Photo de l’article
       </button>
       {hasStaged && (
-        <button type="button" aria-pressed={staged} onClick={() => setMode("staged")}>
+        <button type="button" aria-pressed={imageMode === "staged"} onClick={() => setMode("staged")}>
           Mise en scène
         </button>
       )}
-      {photos && (
-        <button type="button" aria-pressed={rotating} onClick={() => setMode("rotation")}>
-          <Rotate3d size={17} aria-hidden="true" />
-          Vue interactive
+      {hasAnimation && (
+        <button type="button" aria-pressed={imageMode === "animation"} onClick={() => setMode("animation")}>
+          Animation GIF
         </button>
       )}
-      {hasModel && (
-        <button type="button" aria-pressed={showingModel} onClick={() => setMode("model")}>
-          <Box size={17} aria-hidden="true" />
-          Vue 3D
+      {photos && (
+        <button type="button" aria-pressed={Boolean(activeRotation)} onClick={() => setMode("rotation")}>
+          <Rotate3d size={17} aria-hidden="true" />
+          <span>Vue interactive</span>
         </button>
       )}
     </div>
   );
   return (
-    <div className={`store-product-gallery${controlsFirst ? " store-product-gallery-rotatable" : ""}`}>
+    <div className={`store-product-gallery${controlsFirst ? " store-product-gallery-rotatable" : ""}${hasAnimation ? " store-product-gallery-animation" : ""}`}>
       {controlsFirst && controls}
-      {showingModel ? (
-        <ProductModelViewer
-          src={GIGGI_MODEL_SRC}
-          name={product.name}
-          upAxis="z"
-          onFallback={() => setMode("photo")}
-        />
-      ) : rotating && photos ? (
-        <ProductPhotoRotation name={product.name} photos={photos} />
+      {activeRotation ? (
+        <ProductPhotoRotation name={product.name} photos={activeRotation} />
       ) : (
-        <ProductImage product={product} eager={eager} staged={staged} />
+        <ProductImage product={product} eager={eager} mode={imageMode} />
       )}
       {!controlsFirst && controls}
     </div>
@@ -287,7 +293,7 @@ export function StorefrontCatalog({
           <p className="store-hero-description">
             Art · Artisanat · Design · Décoration
             <br />
-            Découvrez la sélection {storeIdentity.name} en Tunisie.
+            Découvrez la sélection {storeIdentity.name}.
           </p>
           <a className="store-button" href="#collection">
             Explorer la collection <ArrowDown size={17} />
@@ -335,7 +341,8 @@ export function StorefrontCatalog({
                 href={storefrontListingHref(categoryPath(id), 1, undefined, campaign)}
                 prefetch={false}
               >
-                {label} <ArrowRight size={15} aria-hidden="true" />
+                <span>{label}</span>
+                <ArrowRight size={15} aria-hidden="true" />
               </Link>
             ))}
           </nav>

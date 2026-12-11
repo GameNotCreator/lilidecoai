@@ -118,6 +118,7 @@ export interface ProductDocument {
   assetId?: string;
   cutoutAssetId?: string;
   stagedAssetId?: string;
+  animationAssetId?: string;
   /** Measurements and provenance of the stored cutout (set by /prepare). */
   cutout?: CutoutMetadata;
   /** Idempotent local back-office preparation and its fenced in-flight lease. */

@@ -9,6 +9,7 @@ import {
   ShoppingBag,
   Trash2,
 } from "lucide-react";
+import { formatDinarAmount, ORDER_DELIVERY_FEE_CENTS } from "@/lib/checkout";
 import { useStorefrontCart } from "@/lib/storefront-cart";
 import {
   cartProductIds,
@@ -51,6 +52,7 @@ export function StorefrontBasket() {
         row.quantity,
     0,
   );
+  const totalWithDelivery = total + ORDER_DELIVERY_FEE_CENTS;
   return (
     <main className={`storefront store-page ${styles.page}`}>
       <div className="store-shell">
@@ -165,17 +167,37 @@ export function StorefrontBasket() {
                   nouvelles idées pour votre intérieur.
                 </p>
               )}
-              <div className="store-total">
-                <span>Total des articles</span>
-                <strong>
-                  {completePrices && currencies.size === 1
-                    ? productPrice({
-                        priceCents: total,
-                        currency: [...currencies][0]!,
-                      })
-                    : "À confirmer"}
-                </strong>
-              </div>
+              <dl className={`store-total ${styles.summaryAmounts}`}>
+                <div>
+                  <dt>Total des articles</dt>
+                  <dd>
+                    {completePrices && currencies.size === 1
+                      ? productPrice({
+                          priceCents: total,
+                          currency: [...currencies][0]!,
+                        })
+                      : "À confirmer"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Frais de livraison</dt>
+                  <dd>{formatDinarAmount(ORDER_DELIVERY_FEE_CENTS)}</dd>
+                </div>
+                <div>
+                  <dt>Total indicatif avec livraison</dt>
+                  <dd>
+                    {completePrices &&
+                    currencies.size === 1 &&
+                    currencies.has("TND") &&
+                    Number.isSafeInteger(totalWithDelivery)
+                      ? productPrice({
+                          priceCents: totalWithDelivery,
+                          currency: "TND",
+                        })
+                      : "À confirmer"}
+                  </dd>
+                </div>
+              </dl>
               {!completePrices && (
                 <p className="store-muted">
                   Le prix de certains articles est sur demande.

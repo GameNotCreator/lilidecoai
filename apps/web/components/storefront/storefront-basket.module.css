@@ -8,7 +8,18 @@
 .page :global(.store-quantity) button { flex: 0 0 44px; min-height: 44px; }
 .page :global(.store-remove) { min-width: 44px; }
 .page :global(.store-basket-summary) > a + a { margin-top: 12px; }
-.page :global(.store-total) { flex-wrap: wrap; }
+.page .summaryAmounts {
+  display: grid;
+  gap: 10px;
+}
+.summaryAmounts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.summaryAmounts dd { font-weight: 650; }
 .page :global(.store-basket-summary) :is(h2, p, a) { overflow-wrap: anywhere; }
 @media (max-width: 1050px) {
   .page :global(.store-basket-item) { grid-template-columns: 90px minmax(0, 1fr); }

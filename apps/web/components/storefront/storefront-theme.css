@@ -836,6 +836,23 @@ body:has(.store-dialog[open]) {
   .store-kicker {
     font-size: 11px;
   }
+  .store-category-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .store-category-links a {
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 8px 10px;
+    line-height: 1.25;
+  }
+  .store-category-links a > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .store-category-links a > svg {
+    flex-shrink: 0;
+  }
   .store-filters {
     flex-direction: column;
     align-items: stretch;
@@ -949,6 +966,21 @@ body:has(.store-dialog[open]) {
     gap: 4px;
     padding-inline: 0;
     font-size: 14px;
+  }
+  .store-product-gallery-animation > .store-gallery-controls {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  }
+  .store-product-gallery-animation > .store-gallery-controls[data-staged] > button:first-child {
+    grid-column: 1 / -1;
+  }
+  .store-product-gallery-animation > .store-gallery-controls button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+  .store-product-gallery-animation > .store-gallery-controls button > svg {
+    flex: none;
   }
   .store-photo-rotation-angles {
     display: grid;

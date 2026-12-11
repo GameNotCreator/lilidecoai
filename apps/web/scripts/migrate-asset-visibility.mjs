@@ -104,6 +104,8 @@ try {
           $or: [
             { assetId: asset.id },
             { cutoutAssetId: asset.id },
+            { stagedAssetId: asset.id },
+            { animationAssetId: asset.id },
             { "views.assetId": asset.id },
           ],
         },

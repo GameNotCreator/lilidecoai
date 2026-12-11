@@ -37,7 +37,7 @@ import {
 } from "./auth";
 import {
   archiveExpiry,
-  productImageAssetIds,
+  productAssetIds,
   syncProductAssetVisibility,
 } from "./admin-products";
 import { cloudinaryStorageConfigured, serverConfig } from "./config";
@@ -433,10 +433,10 @@ async function handleProducts(
       { id: product.id },
       { $set: { status: "archived", expiresAt, updatedAt: new Date() } },
     );
-    const imageIds = productImageAssetIds(product);
-    if (imageIds.length) {
+    const assetIds = productAssetIds(product);
+    if (assetIds.length) {
       await c.assets.updateMany(
-        { id: { $in: imageIds }, expiresAt: { $exists: false } },
+        { id: { $in: assetIds }, expiresAt: { $exists: false } },
         { $set: { expiresAt } },
       );
     }

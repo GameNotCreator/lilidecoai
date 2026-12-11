@@ -43,6 +43,7 @@ export interface AdminProduct {
   sourceAssetId?: string | null;
   sourcePhotoUrls?: string[];
   stagedPhotoUrl?: string | null;
+  animationUrl?: string | null;
   spatialMetadata?: import("zod").infer<
     typeof import("@lili/types").spatialProductMetadataSchema
   >;
@@ -195,6 +196,7 @@ export const viewLabels: Record<string, string> = {
   back: "Arrière",
   detail: "Détail",
   staged: "Mise en scène",
+  animation: "Animation GIF",
 };
 
 export function formatPrice(

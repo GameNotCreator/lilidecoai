@@ -1,0 +1,1 @@
+export const PRODUCT_MEDIA_MAX_BYTES = 4_000_000;

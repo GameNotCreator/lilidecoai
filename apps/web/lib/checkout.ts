@@ -1,5 +1,16 @@
 import { z } from "zod";
 
+export const ORDER_DELIVERY_FEE_CENTS = 1_000;
+
+export function formatDinarAmount(priceCents: number) {
+  return new Intl.NumberFormat("fr-TN", {
+    style: "currency",
+    currency: "TND",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(priceCents / 100);
+}
+
 const text = (maximum: number) =>
   z
     .string()

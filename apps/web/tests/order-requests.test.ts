@@ -130,7 +130,14 @@ describe("private order requests with real local Mongo and mocked Resend", () =>
       notification: "sent",
     });
     const saved = (await orderRequests(db).findOne({}))!;
-    expect(saved.subtotalCents).toBe(23000);
+    expect(saved).toMatchObject({
+      subtotalCents: 23000,
+      deliveryFeeCents: 1000,
+      totalCents: 24000,
+    });
+    expect(await listOrderRequests(db, "org")).toMatchObject([
+      { deliveryFeeCents: 1000, totalCents: 24000 },
+    ]);
     expect(saved.items[0]).toMatchObject({
       unitPriceCents: 11500,
       stockToConfirm: true,
@@ -143,6 +150,19 @@ describe("private order requests with real local Mongo and mocked Resend", () =>
     expect(payload.to).toEqual(["merchant@example.test"]);
     expect(payload.reply_to).toBe(request.email);
     expect(payload.text).toContain("Aucun paiement ni réservation");
+    expect(payload.text).toContain("Frais de livraison : 10\u00a0DT");
+    expect(payload.text).toContain("Total indicatif avec livraison : 240");
+    expect(payload.html).toContain("Nouvelle demande de commande");
+    expect(payload.html).toContain(result.reference);
+    expect(payload.html).toContain("Reçue le");
+    expect(payload.html).toContain("Grenade");
+    expect(payload.html).toContain("115\u00a0DT / unité");
+    expect(payload.html).toContain("Frais de livraison");
+    expect(payload.html).toContain("10\u00a0DT");
+    expect(payload.html).toContain("240\u00a0DT");
+    expect(payload.html).toContain("Adresse de livraison");
+    expect(payload.html).toContain(`href="mailto:${request.email}"`);
+    expect(payload.html).toContain('href="tel:+21622000001"');
     expect(payload).not.toHaveProperty("cc");
     expect(payload).not.toHaveProperty("bcc");
     expect(JSON.stringify(result)).not.toContain(request.phone);
@@ -166,6 +186,23 @@ describe("private order requests with real local Mongo and mocked Resend", () =>
     expect(mail).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the original pricing terms for orders saved before the fixed delivery fee", async () => {
+    const request = input();
+    const receipt = await createOrderRequest(db, request, "203.0.113.2");
+    await orderRequests(db).updateOne(
+      {},
+      { $unset: { deliveryFeeCents: "", totalCents: "" } },
+    );
+    const legacyOrder = (await orderRequests(db).findOne({}))!;
+    const notification = buildOrderNotification(legacyOrder).text;
+    expect(notification).toContain("livraison, frais éventuels");
+    expect(notification).not.toContain("Total indicatif avec livraison");
+    expect(await createOrderRequest(db, request, "203.0.113.2")).toEqual(
+      receipt,
+    );
+    expect(mail).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects idempotency reuse with changed contact data", async () => {
     const request = input();
     await createOrderRequest(db, request, "203.0.113.3");
@@ -179,7 +216,7 @@ describe("private order requests with real local Mongo and mocked Resend", () =>
     expect(mail).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a request after provider failure and explicitly retries with the identical key", async () => {
+  it("keeps a request after provider failure and retries with the identical key and payload", async () => {
     mail.mockResolvedValueOnce(
       Response.json({ message: "private provider detail" }, { status: 503 }),
     );
@@ -189,6 +226,7 @@ describe("private order requests with real local Mongo and mocked Resend", () =>
     ).toBe("pending");
     const saved = (await orderRequests(db).findOne({}))!;
     expect(saved.notification.status).toBe("failed");
+    expect(saved.notification.templateVersion).toBe(2);
     expect(JSON.stringify(saved)).not.toContain("private provider detail");
     await createOrderRequest(db, request, "203.0.113.4");
     expect(mail).toHaveBeenCalledTimes(1);
@@ -197,9 +235,32 @@ describe("private order requests with real local Mongo and mocked Resend", () =>
     expect(mail.mock.calls[0]![1].headers["Idempotency-Key"]).toBe(
       mail.mock.calls[1]![1].headers["Idempotency-Key"],
     );
+    expect(mail.mock.calls[1]![1].body).toBe(mail.mock.calls[0]![1].body);
     expect((await orderRequests(db).findOne({}))!.notification.status).toBe(
       "sent",
     );
+  });
+
+  it("replays the previous email layout for an attempted notification without a template version", async () => {
+    mail.mockResolvedValueOnce(Response.json({}, { status: 503 }));
+    await createOrderRequest(db, input(), "203.0.113.4");
+    const saved = (await orderRequests(db).findOne({}))!;
+    await orderRequests(db).updateOne(
+      { _id: saved._id },
+      { $unset: { "notification.templateVersion": "" } },
+    );
+
+    await retryOrderNotification(db, "org", saved.id);
+
+    expect(
+      (await orderRequests(db).findOne({}))!.notification.templateVersion,
+    ).toBe(1);
+    const initialPayload = JSON.parse(mail.mock.calls[0]![1].body);
+    const retriedBody = JSON.parse(mail.mock.calls[1]![1].body);
+    expect(retriedBody).toEqual({
+      ...initialPayload,
+      html: `<div style="font-family:Arial,sans-serif;color:#171717;line-height:1.6;max-width:680px"><h1 style="font-size:24px">Nouvelle demande BY LiLi Déco</h1><p style="white-space:pre-wrap">${initialPayload.text}</p></div>`,
+    });
   });
 
   it("never replays an uncertain provider request beyond the safe key window", async () => {
@@ -253,13 +314,30 @@ describe("private order requests with real local Mongo and mocked Resend", () =>
   });
 
   it("escapes HTML content and omits customer email when not provided", async () => {
-    const request = { ...input(), fullName: '<img src="x">', email: "" };
+    mocks.catalog.mockResolvedValue({
+      products: [{ ...product, name: "<Vase>", priceCents: null }],
+    });
+    const request = {
+      ...input(),
+      fullName: '<img src="x">',
+      email: "",
+      address: "Rue des Jasmins\n2e étage",
+      note: "Appelez avant d’arriver\nPorte <A>",
+    };
     await createOrderRequest(db, request, "203.0.113.7");
     const payload = JSON.parse(mail.mock.calls[0]![1].body);
     expect(payload.from).toBe("BY LiLi Déco <shop@example.test>");
     expect(payload.subject).toContain("BY LiLi Déco");
     expect(payload.html).not.toContain('<img src="x">');
     expect(payload.html).toContain("&lt;img");
+    expect(payload.html).toContain("&lt;Vase&gt;");
+    expect(payload.html).toContain("Prix unitaire sur demande");
+    expect(payload.html).toContain("À confirmer");
+    expect(payload.html).toContain("Rue des Jasmins<br>2e étage");
+    expect(payload.html).toContain(
+      "Appelez avant d’arriver<br>Porte &lt;A&gt;",
+    );
+    expect(payload.html).not.toContain("mailto:");
     expect(payload).not.toHaveProperty("reply_to");
     expect(
       buildOrderNotification((await orderRequests(db).findOne({}))!).text,
@@ -271,6 +349,9 @@ describe("order input and amount boundary", () => {
   it("rejects browser prices, repeated IDs, honeypots and absent consent", () => {
     expect(
       orderRequestSchema.safeParse({ ...input(), subtotalCents: 1 }).success,
+    ).toBe(false);
+    expect(
+      orderRequestSchema.safeParse({ ...input(), deliveryFeeCents: 0 }).success,
     ).toBe(false);
     expect(
       orderRequestSchema.safeParse({
@@ -308,8 +389,12 @@ describe("order input and amount boundary", () => {
       quoteOrderItems(items, [{ ...product, priceCents: -1 }]),
     ).toThrow(/prix/);
     expect(
-      quoteOrderItems(items, [{ ...product, priceCents: null }]).subtotalCents,
-    ).toBeNull();
+      quoteOrderItems(items, [{ ...product, priceCents: null }]),
+    ).toMatchObject({
+      subtotalCents: null,
+      deliveryFeeCents: 1000,
+      totalCents: null,
+    });
   });
   it("keeps a bounded retention policy and validates configured addresses", () => {
     for (const value of ["0", "-1", "NaN", "366"]) {
