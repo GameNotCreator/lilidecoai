@@ -103,9 +103,12 @@ for (const width of [320, 375, 430]) {
     await page.goto("/");
     const featuredName = "Vase Sable";
     const heading = page.getByRole("heading", { level: 1, name: /L’art de choisir/ });
-    await expect(heading).toContainText("ou de se l’offrir");
-    await expect(page.getByText("Art · Artisanat · Design · Décoration", { exact: false })).toBeVisible();
-    await expect(page.locator(".store-hero-description")).toContainText(/Découvrez la sélection BY LiLi Déco\./);
+    const lastLine = heading.getByText("ou de se l’offrir", { exact: true });
+    await expect(lastLine).toBeVisible();
+    const headingSize = await heading.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    const lastLineSize = await lastLine.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(lastLineSize).toBeLessThan(headingSize);
+    await expect(page.locator(".store-hero-description")).toHaveText("Art · Artisanat · Design · Décoration");
     const categories = page.getByRole("navigation", { name: "Parcourir les catégories" }).getByRole("link");
     await comfortableTarget(categories.nth(0));
     await comfortableTarget(categories.nth(1));

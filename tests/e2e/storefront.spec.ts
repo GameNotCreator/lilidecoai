@@ -289,7 +289,7 @@ test("the saved shop order aligns cards and shows the staged product photo", asy
     await expect
       .poll(() => staged.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
-    await dialog.getByRole("button", { name: "Photo de l’article" }).click();
+    await dialog.getByRole("button", { name: "Photo", exact: true }).click();
     await expect(
       dialog.getByRole("img", { name: second.name, exact: true }),
     ).toBeVisible();

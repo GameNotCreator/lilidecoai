@@ -172,20 +172,20 @@ test("publishes animated GIFs in the staged and animation views", async ({
       .locator(".store-gallery-controls")
       .getByRole("button");
     await expect(galleryModes).toHaveText([
-      "Photo de l’article",
-      "Mise en scène",
-      "Animation GIF",
+      "Photo",
+      "Inspiration",
+      "Visualiser l’objet",
     ]);
     const stagedImage = gallery.locator(`img[src="${staged.stagedPhotoUrl}"]`);
     const animatedImage = gallery.locator(
       `img[src="${animated.animationUrl}"]`,
     );
     const stageMode = gallery.getByRole("button", {
-      name: "Mise en scène",
+      name: "Inspiration",
       exact: true,
     });
     const animationMode = gallery.getByRole("button", {
-      name: "Animation GIF",
+      name: "Visualiser l’objet",
       exact: true,
     });
     const stageBounds = await stageMode.boundingBox();

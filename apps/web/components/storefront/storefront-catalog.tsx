@@ -153,16 +153,16 @@ export function ProductGallery({
         aria-pressed={imageMode === "photo" && !activeRotation}
         onClick={() => setMode("photo")}
       >
-        Photo de l’article
+        Photo
       </button>
       {hasStaged && (
         <button type="button" aria-pressed={imageMode === "staged"} onClick={() => setMode("staged")}>
-          Mise en scène
+          Inspiration
         </button>
       )}
       {hasAnimation && (
         <button type="button" aria-pressed={imageMode === "animation"} onClick={() => setMode("animation")}>
-          Animation GIF
+          Visualiser l’objet
         </button>
       )}
       {photos && (
@@ -287,13 +287,10 @@ export function StorefrontCatalog({
             L’art de choisir.
             <br />
             Le plaisir d’offrir.
-            <br />
-            ou de se l’offrir
+            <span className="store-hero-last-line">ou de se l’offrir</span>
           </h1>
           <p className="store-hero-description">
             Art · Artisanat · Design · Décoration
-            <br />
-            Découvrez la sélection {storeIdentity.name}.
           </p>
           <a className="store-button" href="#collection">
             Explorer la collection <ArrowDown size={17} />
