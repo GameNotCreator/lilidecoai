@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { database } from "@/lib/server/mongodb";
 import { getStorefrontListing } from "@/lib/server/storefront-listing";
 import { jsonLd, siteOrigin, storeIdentity } from "@/lib/site";
+import { storefrontHeroSlides } from "@/lib/storefront-hero";
 import {
   storefrontCampaign,
   storefrontListingHref,
@@ -40,13 +41,13 @@ export async function generateMetadata({
       siteName: storeIdentity.name,
       title,
       description: storeIdentity.description,
-      images: [storeIdentity.heroImage],
+      images: [storefrontHeroSlides[0]],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description: storeIdentity.description,
-      images: [storeIdentity.heroImage],
+      images: [storefrontHeroSlides[0]],
     },
   };
 }

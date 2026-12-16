@@ -21,8 +21,8 @@ export function StorefrontHeader() {
             width={storeIdentity.logo.width}
             height={storeIdentity.logo.height}
             alt=""
-            sizes="(max-width: 360px) 124px, (max-width: 760px) 145px, 250px"
             loading="eager"
+            unoptimized
           />
         </Link>
         <nav aria-label="Navigation principale" className="store-nav">
@@ -69,7 +69,7 @@ export function StorefrontFooter({ measurement }: {
               width={storeIdentity.logo.width}
               height={storeIdentity.logo.height}
               alt=""
-              sizes="(max-width: 760px) 124px, 160px"
+              unoptimized
             />
           </Link>
           <p>{storeIdentity.name} · Concept store</p>

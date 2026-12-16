@@ -38,6 +38,7 @@ import { StorefrontCatalogueView, useStorefrontMeasurement } from "./storefront-
 import { measurementProductCategory } from "@/lib/storefront-measurement";
 import { VisualizationLink } from "./visualization-link";
 import { StorefrontPagination } from "./storefront-pagination";
+import { StorefrontHeroCarousel } from "./storefront-hero-carousel";
 
 const GIGGI_PRODUCT_ID = "4ddac0ec-47be-42f5-929d-4039252d6d33";
 type GalleryImageMode = "photo" | "staged" | "animation";
@@ -232,7 +233,6 @@ export function StorefrontCatalog({
   const searchInput = useRef<HTMLInputElement>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const submittedSearch = useRef(query.search);
-  const [heroImageSettled, setHeroImageSettled] = useState(false);
   const categories = listing?.categories ?? defaultStorefrontCategories;
   const activeCategory = categories.some(({ id }) => id === query.category)
     ? query.category
@@ -296,23 +296,7 @@ export function StorefrontCatalog({
             Explorer la collection <ArrowDown size={17} />
           </a>
         </div>
-        <figure className="store-hero-visual m-0">
-          {!heroImageSettled && (
-            <span className="store-image-skeleton" aria-hidden="true" />
-          )}
-          <Image
-            src={storeIdentity.heroImage.url}
-            alt={storeIdentity.heroImage.alt}
-            width={storeIdentity.heroImage.width}
-            height={storeIdentity.heroImage.height}
-            sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1320px) 46vw, 600px"
-            loading="eager"
-            fetchPriority="high"
-            className="relative block h-auto w-full"
-            onLoad={() => setHeroImageSettled(true)}
-            onError={() => setHeroImageSettled(true)}
-          />
-        </figure>
+        <StorefrontHeroCarousel />
       </section>
       <section
         className="store-shell store-collection"
@@ -481,11 +465,11 @@ export function StorefrontCatalog({
       >
         <div className="store-signature">
           <Image
-            src="/brand/lilideco-signature-transparent.png"
-            width={1000}
-            height={1000}
-            sizes="(max-width: 760px) 260px, 400px"
+            src="/brand/lilideco-signature.png"
+            width={1280}
+            height={1280}
             alt="Passions et envies… by Lili"
+            unoptimized
           />
         </div>
         <div>

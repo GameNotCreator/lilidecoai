@@ -27,8 +27,15 @@ export const metadata: Metadata = {
   },
   description: storeIdentity.description,
   icons: {
-    icon: "/brand/lilideco-monogram.png",
-    apple: "/brand/lilideco-monogram.png",
+    icon: [
+      { url: "/brand/lilideco-icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/brand/lilideco-sigle.svg", sizes: "any", type: "image/svg+xml" },
+    ],
+    apple: {
+      url: "/brand/lilideco-apple-touch-icon.png",
+      sizes: "180x180",
+      type: "image/png",
+    },
   },
   openGraph: {
     type: "website",
@@ -36,13 +43,13 @@ export const metadata: Metadata = {
     siteName: storeIdentity.name,
     title: storeIdentity.title,
     description: storeIdentity.description,
-    images: [storeIdentity.logo],
+    images: [storeIdentity.socialLogo],
   },
   twitter: {
     card: "summary",
     title: storeIdentity.name,
     description: storeIdentity.description,
-    images: [storeIdentity.logo.url],
+    images: [storeIdentity.socialLogo.url],
   },
 };
 

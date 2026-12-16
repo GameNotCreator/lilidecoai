@@ -83,6 +83,7 @@
   display: block;
   width: 100%;
   height: auto;
+  filter: invert(1);
 }
 .store-nav {
   font-size: 14px;
@@ -394,6 +395,7 @@
   display: block;
   width: 100%;
   height: auto;
+  mix-blend-mode: multiply;
 }
 .store-brand-story h2 {
   font-size: clamp(35px, 4vw, 54px);

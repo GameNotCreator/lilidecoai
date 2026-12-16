@@ -14,6 +14,12 @@ export const storeIdentity = {
   title: `${storeName} — Décoration, artisanat et cadeaux en Tunisie`,
   description: `Découvrez ${storeName}, boutique de décoration et d’artisanat en Tunisie. Parcourez la collection de céramiques, d’objets décoratifs et de coffrets cadeaux.`,
   logo: {
+    url: "/brand/lilideco-wordmark.svg",
+    width: 578,
+    height: 213,
+    alt: storeName,
+  },
+  socialLogo: {
     url: "/brand/lilideco-wordmark.png",
     width: 572,
     height: 206,

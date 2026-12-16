@@ -31,6 +31,8 @@ const PUBLIC_BINARY_ASSETS = new Map([
   ["apps/web/public/brand/lilideco-logo.png", "6db512337680869b37f381537abb523d05523a10ba379cc53d0dee07c5f5e2ec"],
   ["apps/web/public/brand/lilideco-wordmark.png", "10123a66e905142ea74b153e18fd9bcd99a583d2bfd014d750cbd8531e7eaf59"],
   ["apps/web/public/brand/lilideco-monogram.png", "e5e1ab5684f8ff2b3e0870154728e5d90e32b6f035d10d78e6668ae7ee308130"],
+  ["apps/web/public/brand/lilideco-icon-32.png", "e17c6305c76013771bc06c28fcca47a6bf8950eae8f0d734b50f3e0262640ef8"],
+  ["apps/web/public/brand/lilideco-apple-touch-icon.png", "68583efcb9346139cb918f98bebaa3d16ec3030ef12d3d6d23c730430faabc89"],
   ["apps/web/public/brand/lilideco-signature.png", "18d5be22e4d0bef1e56b2c69900a0ad20b13fcda3ba3fa82fe2da7d3947d3204"],
   ["apps/web/public/brand/coffret-cadeau-ceramique.jpg", "498e7692b4adfa3bfe4177c640051164a80390f282eaa6f8f894e5538d06870e"],
   ["apps/web/public/brand/lilideco-monogram-transparent.png", "65527227d1a50817ebe74efdd036686ef3637cc454533bfe10adeb4a8b236401"],
