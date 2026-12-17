@@ -28,6 +28,7 @@ export async function generateMetadata({
   const title = !filtered && query.page > 1
     ? `${storeIdentity.title} — Page ${query.page}`
     : storeIdentity.title;
+  const images = storefrontHeroSlides.slice(0, 1);
   return {
     title: { absolute: title },
     alternates: { canonical },
@@ -41,13 +42,13 @@ export async function generateMetadata({
       siteName: storeIdentity.name,
       title,
       description: storeIdentity.description,
-      images: [storefrontHeroSlides[0]],
+      images,
     },
     twitter: {
-      card: "summary_large_image",
+      card: images.length ? "summary_large_image" : "summary",
       title,
       description: storeIdentity.description,
-      images: [storefrontHeroSlides[0]],
+      images,
     },
   };
 }

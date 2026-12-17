@@ -3,14 +3,19 @@
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
-import { storefrontHeroSlides as slides } from "@/lib/storefront-hero";
+import type { StorefrontHeroSlide } from "@/lib/storefront-hero";
 import styles from "./storefront-hero-carousel.module.css";
 
-export function StorefrontHeroCarousel() {
+export function StorefrontHeroCarousel({
+  slides,
+}: {
+  slides: readonly StorefrontHeroSlide[];
+}) {
   const [index, setIndex] = useState(0);
   const [settled, setSettled] = useState<ReadonlySet<string>>(() => new Set());
   const touchStart = useRef<{ id: number; x: number; y: number } | null>(null);
-  const slide = slides[index]!;
+  const slide = slides[index] ?? slides[0];
+  if (!slide) return null;
   const multiple = slides.length > 1;
 
   function step(direction: -1 | 1) {
@@ -63,9 +68,9 @@ export function StorefrontHeroCarousel() {
       step(horizontal < 0 ? 1 : -1);
   }
 
-  function markSettled() {
+  function markSettled(url: string) {
     setSettled((current) =>
-      current.has(slide.url) ? current : new Set(current).add(slide.url),
+      current.has(url) ? current : new Set(current).add(url),
     );
   }
 
@@ -99,8 +104,8 @@ export function StorefrontHeroCarousel() {
           className={styles.image}
           style={{ objectPosition: slide.objectPosition }}
           draggable={false}
-          onLoad={markSettled}
-          onError={markSettled}
+          onLoad={() => markSettled(slide.url)}
+          onError={() => markSettled(slide.url)}
         />
       </div>
       {multiple && (

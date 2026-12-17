@@ -104,6 +104,7 @@ test("publishes animated GIFs in the staged and animation views", async ({
       },
     });
     expect(front.status(), await front.text()).toBe(201);
+    const { assetUrl: photoUrl } = (await front.json()) as AdminProduct;
 
     if (testInfo.project.name === "mobile") {
       await page.setViewportSize({ width: 320, height: 740 });
@@ -205,6 +206,80 @@ test("publishes animated GIFs in the staged and animation views", async ({
         () => document.documentElement.scrollWidth <= innerWidth + 1,
       ),
     ).toBe(true);
+
+    if (testInfo.project.name === "chromium") {
+      await page.goto(`/?${new URLSearchParams({ q: name })}`);
+      const discover = page.getByRole("button", { name: `Découvrir ${name}` });
+      await discover.scrollIntoViewIfNeeded();
+      const displayedImage = () =>
+        discover.locator("img").evaluateAll((images) =>
+          images
+            .filter(
+              (image) =>
+                (image as HTMLImageElement).naturalWidth > 0 &&
+                image.checkVisibility({
+                  opacityProperty: true,
+                  visibilityProperty: true,
+                }),
+            )
+            .at(-1)
+            ?.getAttribute("src"),
+        );
+
+      await expect.poll(displayedImage).toBe(photoUrl);
+      await discover.hover();
+      await expect.poll(displayedImage).toBe(staged.stagedPhotoUrl);
+      await page.mouse.move(0, 0);
+      await expect.poll(displayedImage).toBe(photoUrl);
+      await page.getByRole("link", { name, exact: true }).focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(discover).toBeFocused();
+      await expect.poll(displayedImage).toBe(staged.stagedPhotoUrl);
+
+      // A broken staged image should leave the animation available.
+      await page.route(staged.stagedPhotoUrl!, (route) => route.abort());
+      await page.mouse.move(0, 0);
+      await page.reload();
+      await discover.scrollIntoViewIfNeeded();
+      await expect.poll(displayedImage).toBe(photoUrl);
+      await discover.hover();
+      expect(
+        await discover.evaluate((button) => button.matches(":hover")),
+      ).toBe(true);
+      await expect.poll(displayedImage).toBe(animated.animationUrl);
+      await page.unroute(staged.stagedPhotoUrl!);
+
+      const unstaged = await page.request.delete(`${viewsPath}?type=staged`, {
+        headers,
+      });
+      expect(unstaged.ok(), await unstaged.text()).toBe(true);
+      await page.mouse.move(0, 0);
+      await page.reload();
+      await expect(
+        discover.locator(`img[src="${animated.animationUrl}"]`),
+      ).toHaveCount(0);
+      await discover.hover();
+      await expect.poll(displayedImage).toBe(animated.animationUrl);
+      await page.mouse.move(0, 0);
+      await expect.poll(displayedImage).toBe(photoUrl);
+      await page.getByRole("link", { name, exact: true }).focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(discover).toBeFocused();
+      await expect.poll(displayedImage).toBe(animated.animationUrl);
+
+      await page.route(animated.animationUrl!, (route) => route.abort());
+      await page.mouse.move(0, 0);
+      await page.reload();
+      const failedPreview = page.waitForEvent("requestfailed", {
+        predicate: (failure) =>
+          new URL(failure.url()).pathname === animated.animationUrl,
+        timeout: 10_000,
+      });
+      await discover.hover();
+      await failedPreview;
+      await expect.poll(displayedImage).toBe(photoUrl);
+    }
+
     const archived = await page.request.post(`${productPath}/actions`, {
       headers,
       data: { action: "archive" },

@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useStorefrontCart } from "@/lib/storefront-cart";
+import { storefrontHeroSlides } from "@/lib/storefront-hero";
 import {
   productDimensions,
   productPrice,
@@ -41,6 +42,7 @@ import { StorefrontPagination } from "./storefront-pagination";
 import { StorefrontHeroCarousel } from "./storefront-hero-carousel";
 
 const GIGGI_PRODUCT_ID = "4ddac0ec-47be-42f5-929d-4039252d6d33";
+const hasHeroSlides = storefrontHeroSlides.length > 0;
 type GalleryImageMode = "photo" | "staged" | "animation";
 
 export function ProductImage({
@@ -281,7 +283,7 @@ export function StorefrontCatalog({
   return (
     <main className="storefront">
       <StorefrontCatalogueView categoryId={activeCategory || undefined} />
-      <section className="store-shell store-hero">
+      <section className={`store-shell store-hero${hasHeroSlides ? "" : " store-hero-copy-only"}`}>
         <div className="store-hero-copy">
           <h1>
             L’art de choisir.
@@ -296,7 +298,7 @@ export function StorefrontCatalog({
             Explorer la collection <ArrowDown size={17} />
           </a>
         </div>
-        <StorefrontHeroCarousel />
+        {hasHeroSlides && <StorefrontHeroCarousel slides={storefrontHeroSlides} />}
       </section>
       <section
         className="store-shell store-collection"
@@ -464,6 +466,23 @@ export function StorefrontCatalog({
         aria-labelledby="maison-title"
       >
         <div className="store-signature">
+          {/* Use the original ink as a transparent mask over the page. */}
+          <svg className="absolute" width="0" height="0" aria-hidden="true">
+            <defs>
+              <filter id="store-signature-cutout" colorInterpolationFilters="sRGB">
+                <feColorMatrix
+                  type="matrix"
+                  values="0 0 0 0 0
+                          0 0 0 0 0
+                          0 0 0 0 0
+                          -0.2126 -0.7152 -0.0722 1 0"
+                />
+                <feComponentTransfer>
+                  <feFuncA type="linear" slope="1.04" intercept="-0.04" />
+                </feComponentTransfer>
+              </filter>
+            </defs>
+          </svg>
           <Image
             src="/brand/lilideco-signature.png"
             width={1280}
@@ -531,6 +550,71 @@ function ProductLinkLabel({ children }: { children: ReactNode }) {
   );
 }
 
+function ProductCardPhoto({
+  product,
+  onOpen,
+}: {
+  product: StorefrontProduct;
+  onOpen: () => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [failedPreviews, setFailedPreviews] = useState<string[]>([]);
+  const staged = safeStorefrontUrl(product.stagedPhotoUrl);
+  const animation = safeStorefrontUrl(product.animationUrl);
+  const preview = [
+    staged,
+    hovered || focused ? animation : undefined,
+  ].find((url) => url && !failedPreviews.includes(url));
+
+  function failPreview(url: string) {
+    setFailedPreviews((previous) =>
+      previous.includes(url) ? previous : [...previous, url],
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className="store-product-photo-button"
+      aria-label={`Découvrir ${product.name}`}
+      onPointerEnter={(event) => setHovered(event.pointerType !== "touch")}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={(event) =>
+        setFocused(
+          event.currentTarget.matches(":focus-visible") &&
+            window.matchMedia("(hover: hover) and (pointer: fine)").matches,
+        )
+      }
+      onBlur={() => setFocused(false)}
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        onOpen();
+      }}
+    >
+      <ProductImage product={product} />
+      {preview && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={preview}
+          ref={(image) => {
+            // A broken staged image may have finished before hydration.
+            if (image?.complete && !image.naturalWidth) failPreview(preview);
+          }}
+          className="store-product-preview"
+          src={preview}
+          alt=""
+          loading={preview === staged ? "lazy" : "eager"}
+          onError={() => failPreview(preview)}
+        />
+      )}
+      {product.stock === 0 && (
+        <span className="store-stock-badge">Épuisé</span>
+      )}
+    </button>
+  );
+}
+
 export function StorefrontProductGrid({
   products,
   categories,
@@ -560,26 +644,13 @@ export function StorefrontProductGrid({
       <div className="store-product-grid">
         {products.map((product) => (
           <article className="store-product-card" key={product.id}>
-            <button
-              type="button"
-              className="store-product-photo-button"
-              onClick={(event) => {
-                event.currentTarget.focus({ preventScroll: true });
+            <ProductCardPhoto
+              product={product}
+              onOpen={() => {
                 setSelected(product);
                 track({ name: "product_viewed", productId: product.id, categoryId: measurementProductCategory(product) });
               }}
-              aria-label={`Découvrir ${product.name}`}
-            >
-              <ProductImage product={product} />
-              {safeStorefrontUrl(product.stagedPhotoUrl) && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img className="store-staged-preview" src={product.stagedPhotoUrl!}
-                  alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} />
-              )}
-              {product.stock === 0 && (
-                <span className="store-stock-badge">Épuisé</span>
-              )}
-            </button>
+            />
             <div className="store-product-info">
               <p className="store-product-category">
                 {product.collection ||

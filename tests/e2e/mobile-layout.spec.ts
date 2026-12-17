@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { storefrontHeroSlides } from "../../apps/web/lib/storefront-hero";
 
 const demoProductId = "11111111-1111-4111-8111-111111111111";
 const cartKey = "lilideco-storefront-cart-v1";
@@ -116,9 +117,13 @@ for (const width of [320, 375, 430]) {
     const secondCategory = (await categories.nth(1).boundingBox())!;
     expect(firstCategory.y).toBe(secondCategory.y);
     expect(firstCategory.width).toBeCloseTo(secondCategory.width);
-    const hero = page.locator(".store-hero-visual img");
-    await expect(hero).toHaveCount(1);
-    await expect.poll(() => hero.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const hero = page.locator(".store-hero-visual");
+    if (storefrontHeroSlides.length) {
+      await expect.poll(() => hero.locator("img").evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    } else {
+      await expect(hero).toHaveCount(0);
+      await expect(heading).toHaveCSS("text-align", "center");
+    }
     await noHorizontalOverflow(page);
     await comfortableTarget(page.getByRole("link", { name: "Explorer la collection" }));
     await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
